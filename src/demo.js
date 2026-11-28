@@ -5,7 +5,8 @@ import { connectMEWallet, registerHashSelfTransfer, registerDocumentHash, create
 import "./demo.css";
 
 const root=document.querySelector("#causa-demo");
-const STORAGE="localia.single-flow.demo.v1";
+const STORAGE="causa.single-flow.demo.v2";
+const LEGACY_STORAGE="localia.single-flow.demo.v1";
 const areas=["Cocina","Baño","Bodega","Caja / atención","Área de clientes","Entrada","Salida","Extintor","Primeros auxilios","Accesibilidad"];
 const certTypes=[
  {key:"municipal",title:"Formato demo · Solicitud de funcionamiento",scope:"Datos generales del establecimiento y responsable"},
@@ -14,7 +15,7 @@ const certTypes=[
 ];
 const initial={business:{businessName:"",businessType:"cafeteria",activity:"",city:"Riobamba",address:"",owner:"",area:"48",email:""},docs:{registration:"",ownerId:"",addressProof:"",notes:""},selectedAreas:[],planCells:{},planNotes:"",stage:"draft",reviewNote:"",correction:"",reviewedAt:null,issued:{},pendingIssues:{}};
 let state;
-try{state={...initial,...JSON.parse(localStorage.getItem(STORAGE)||"{}"),business:{...initial.business,...(JSON.parse(localStorage.getItem(STORAGE)||"{}").business||{})},docs:{...initial.docs,...(JSON.parse(localStorage.getItem(STORAGE)||"{}").docs||{})}};}catch{state=structuredClone(initial);}
+try{const saved=JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem(LEGACY_STORAGE)||"{}");state={...initial,...saved,business:{...initial.business,...(saved.business||{})},docs:{...initial.docs,...(saved.docs||{})},issued:{...(saved.issued||{})},pendingIssues:{...(saved.pendingIssues||{})}};for(const [key,item] of Object.entries(state.issued)){if(!item?.pdfBase64||!item?.contractTxHash)delete state.issued[key];}for(const [key,item] of Object.entries(state.pendingIssues)){if(!item?.pdfBase64||!item?.credentialId)delete state.pendingIssues[key];}}catch{state=structuredClone(initial);}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{setNotice("No se pudo guardar en este navegador. Exporta o imprime tus resultados de prueba.");}}
