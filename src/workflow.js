@@ -65,6 +65,10 @@ async function unlockVault(passphrase) {
   cryptoKey = await deriveKey(passphrase, saltBytes);
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(record.iv) }, cryptoKey, fromBase64(record.data));
   caseData = JSON.parse(new TextDecoder().decode(decrypted));
+  if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem(LEGACY_STORAGE_KEY)) {
+    await saveEncryptedCase();
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  }
 }
 function requiredMissing(form) {
   const fields = [
@@ -444,14 +448,14 @@ function renderAll() {
 }
 export function mountWorkflow() {
   renderShell();
-  const stored = localStorage.getItem(STORAGE_KEY);
+  const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   $("#vault-submit").textContent = stored ? "Desbloquear expediente cifrado" : "Crear bóveda cifrada";
   $("#vault-form").addEventListener("submit", async (event)=>{
     event.preventDefault();
     const password=$("#vault-password").value;
     if(password.length<10){$("#vault-note").textContent="Usa al menos 10 caracteres.";return;}
     try {
-      if(localStorage.getItem(STORAGE_KEY)) await unlockVault(password); else await createVault(password);
+      if(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)) await unlockVault(password); else await createVault(password);
       $("#vault-note").textContent="Bóveda desbloqueada. Los datos se guardan cifrados localmente.";
       renderAll();
     } catch {
