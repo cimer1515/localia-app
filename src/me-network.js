@@ -1,4 +1,5 @@
 import { BrowserProvider, Contract, keccak256, parseEther } from "ethers";
+import { getMEChainId } from "./me-network-config.js";
 
 const registryAbi = [
   "function owner() view returns (address)",
@@ -11,7 +12,7 @@ const registryAbi = [
 
 // Meta Earth JS SDK's published EVM testnet configuration: chain ID 400.
 // Wallet connection uses the wallet's EIP-1193 provider; never import keys or request a seed phrase.
-const expectedChainId = Number(import.meta.env.VITE_ME_EVM_CHAIN_ID || 400);
+const expectedChainId = getMEChainId(import.meta.env);
 const expectedIssuer = import.meta.env.VITE_ME_ISSUER_WALLET || "";
 const registryAddress = import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS || "";
 const network = {
