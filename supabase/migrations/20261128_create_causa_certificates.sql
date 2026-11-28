@@ -20,8 +20,11 @@ alter table public.causa_certificates enable row level security;
 revoke all on public.causa_certificates from anon, authenticated;
 grant all on public.causa_certificates to service_role;
 
-insert into storage.buckets (id, name, public)
-values ('causa-certificates', 'causa-certificates', false)
-on conflict (id) do update set public = false;
+insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
+values ('causa-certificates', 'causa-certificates', false, array['application/pdf'], 1048576)
+on conflict (id) do update
+set public = false,
+    allowed_mime_types = array['application/pdf'],
+    file_size_limit = 1048576;
 
 -- No storage policies for anon/authenticated: bucket remains private.
