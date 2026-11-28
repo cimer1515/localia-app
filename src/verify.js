@@ -24,7 +24,7 @@ async function verify() {
   }
   $("verify-title").textContent = data.demoOnly ? "Certificado de demostración verificado" : "Certificado verificado";
   $("verify-title").className = "status-ok";
-  $("verify-message").textContent = data.demoOnly ? "La huella SHA-256 del PDF coincide con el archivo privado de Supabase y con los datos de la transacción consultada en ME Network. Este certificado es de demostración, no oficial." : "La huella del documento coincide con el archivo almacenado y con los datos de la transacción consultada en ME Network.";
+  $("verify-message").textContent = data.demoOnly ? "La huella SHA-256 del PDF coincide con el archivo privado de Supabase; también se verificaron la transferencia mínima, la llamada al contrato CAUSA y el estado de la credencial en ME Network. Este certificado es de demostración, no oficial." : "La huella del documento coincide con el archivo almacenado y con los datos de la transacción consultada en ME Network.";
   const cert = data.certificate || {};
   const section = $("certificate");
   section.hidden = false;
