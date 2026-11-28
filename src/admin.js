@@ -2,11 +2,12 @@ import { supabase } from "./supabase.js";
 import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
 
 const $=id=>document.getElementById(id);
-let selectedFileText="";
+let selectedPdfBase64="";
 let selectedHash="";
 const setStatus=(message,type="")=>{$("status").textContent=message;$("status").className="status "+type;};
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
-async function sha256(text){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))));}
+async function sha256(bytes){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)));}
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
 async function invoke(body){if(!supabase)throw new Error("Configura VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY en Netlify.");const {data,error}=await supabase.functions.invoke("manage-certificates",{body});if(error)throw new Error(error.message||"Error de comunicación con Supabase.");if(data?.error)throw new Error(data.error);return data;}
 function randomId(){return hex(crypto.getRandomValues(new Uint8Array(16)));}
 function addActionButton(parent,label,cls,handler){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls||"secondary";b.addEventListener("click",handler);parent.appendChild(b);return b;}
@@ -44,17 +45,17 @@ $("logout").addEventListener("click",async()=>{await supabase?.auth.signOut();$(
 $("refresh").addEventListener("click",refreshList);
 $("generate-id").addEventListener("click",()=>{$("cert-id").value=randomId();});
 $("cert-file").addEventListener("change",async()=>{
- const file=$("cert-file").files?.[0];selectedFileText="";selectedHash="";
- if(!file){$("hash-preview").textContent="Selecciona un archivo para calcular la huella SHA-256.";return;}
- if(file.size>500000){$("hash-preview").textContent="El archivo supera el límite de 500 KB.";return;}
- try{selectedFileText=await file.text();const parsed=JSON.parse(selectedFileText);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("El JSON debe ser un objeto.");selectedHash=await sha256(selectedFileText);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. Se registrará una transacción en ME Network antes de guardar.";}
- catch(err){selectedFileText="";selectedHash="";$("hash-preview").textContent="Archivo JSON inválido: "+err.message;}
+ const file=$("cert-file").files?.[0];selectedPdfBase64="";selectedHash="";
+ if(!file){$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";return;}
+ if(file.type!=="application/pdf"||file.size>1000000){$("hash-preview").textContent="Selecciona un PDF válido de máximo 1 MB.";return;}
+ try{const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw new Error("El archivo no tiene una cabecera PDF válida.");selectedHash=await sha256(bytes);selectedPdfBase64=bytesToBase64(bytes);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. Confirma en ME Pass una transacción de 0.000001 ME con esta huella.";}
+ catch(err){selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="PDF inválido: "+err.message;}
 });
 $("upload-form").addEventListener("submit",async e=>{
  e.preventDefault();
  const certificateId=$("cert-id").value.trim(),mode=$("mode").value;
  if(!/^[A-Za-z0-9_-]{20,160}$/.test(certificateId)){setStatus("El ID debe tener entre 20 y 160 caracteres (letras, números, _ o -).","error");return;}
- if(!selectedFileText||!selectedHash){setStatus("Selecciona un archivo JSON válido.","error");return;}
+ if(!selectedPdfBase64||!selectedHash){setStatus("Selecciona un PDF válido.","error");return;}
  const button=$("save-certificate");button.disabled=true;
  try{
   setStatus("Conectando wallet ME Pass…");
@@ -63,9 +64,9 @@ $("upload-form").addEventListener("submit",async e=>{
   setStatus("Confirma en ME Pass la transacción de 0.000001 ME a tu misma wallet. El gas se cobra aparte.");
   const tx=await registerHashSelfTransfer(selectedHash);
   setStatus("Transacción confirmada. Guardando el archivo privado y su historial…");
-  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePayload:selectedFileText,txHash:tx.hash,chainId:tx.chainId,issuerWallet:tx.address,status:$("cert-status").value});
+  const certificateData={certificateId,certificateType:"PDF de demostración cargado por administrador",businessName:"Documento CAUSA",issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};\n  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData,txHash:tx.hash,chainId:tx.chainId,issuerWallet:tx.address});
   setStatus("Certificado "+(mode==="update"?"actualizado":"subido")+" correctamente. Versión "+data.version+". TX: "+tx.hash,"ok");
-  $("cert-file").value="";selectedFileText="";selectedHash="";$("hash-preview").textContent="Selecciona el archivo para calcular la huella SHA-256.";
+  $("cert-file").value="";selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";
   await refreshList();
  }catch(err){setStatus(err.shortMessage||err.message||"No se pudo guardar el certificado.","error");}
  finally{button.disabled=false;}
