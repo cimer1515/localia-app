@@ -1,4 +1,7 @@
 import QRCode from "qrcode";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { supabase, createCertificateVerificationUrl } from "./supabase.js";
+import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
 import "./demo.css";
 
 const root=document.querySelector("#causa-demo");
@@ -9,7 +12,7 @@ const certTypes=[
  {key:"safety",title:"Formato demo · Seguridad y señalética",scope:"Distribución, señalización y circulación del local"},
  {key:"sanitary",title:"Formato demo · Revisión sanitaria / actividad",scope:"Actividad declarada y preparación del establecimiento"}
 ];
-const initial={business:{businessName:"",businessType:"cafeteria",activity:"",city:"Riobamba",address:"",owner:"",area:"48",email:""},docs:{registration:"",ownerId:"",addressProof:"",notes:""},selectedAreas:[],planCells:{},planNotes:"",stage:"draft",reviewNote:"",correction:"",reviewedAt:null};
+const initial={business:{businessName:"",businessType:"cafeteria",activity:"",city:"Riobamba",address:"",owner:"",area:"48",email:""},docs:{registration:"",ownerId:"",addressProof:"",notes:""},selectedAreas:[],planCells:{},planNotes:"",stage:"draft",reviewNote:"",correction:"",reviewedAt:null,issued:{},pendingIssues:{}};
 let state;
 try{state={...initial,...JSON.parse(localStorage.getItem(STORAGE)||"{}"),business:{...initial.business,...(JSON.parse(localStorage.getItem(STORAGE)||"{}").business||{})},docs:{...initial.docs,...(JSON.parse(localStorage.getItem(STORAGE)||"{}").docs||{})}};}catch{state=structuredClone(initial);}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -23,7 +26,7 @@ function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
 <header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><span class="demo-chip">UNA SOLA PANTALLA</span></header>
 <section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
-<div class="demo-alert"><b>Solo demostración:</b> usa datos ficticios. Este prototipo guarda el expediente en este navegador y no tiene revisión oficial ni conexión con ME Network. No ingreses información personal real.</div>
+<div class="demo-alert"><b>Demostración HARBOR:</b> utiliza datos ficticios. La aprobación es de entidad de prueba. Tras aprobar, CAUSA genera el PDF, calcula SHA-256, solicita la transacción en ME Pass y guarda el PDF en Supabase. No constituye un permiso oficial.</div>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
 <form id="applicant-form" class="single-form">
 <section class="demo-panel" id="business-panel"><div class="panel-heading"><span>01</span><div><h2>Datos del negocio</h2><p>Completa los datos del establecimiento y del solicitante.</p></div></div>
@@ -43,23 +46,23 @@ ${field("registration","Registro / permiso del negocio (referencia)",state.docs.
 ${field("ownerId","Identificación del responsable (referencia ficticia)",state.docs.ownerId)}
 ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addressProof)}
 <label class="demo-field wide"><span>Observaciones o datos adicionales</span><textarea name="notes" rows="3">${esc(state.docs.notes)}</textarea></label>
-<label class="demo-field wide"><span>Adjuntar archivos de muestra (opcional)</span><input type="file" name="attachments" accept=".pdf,.jpg,.jpeg,.png" multiple><small id="attachment-names">Los archivos se usan solo para probar el selector; no se cargan a un servidor.</small></label>
+
 </div></section>
 <section class="demo-panel"><div class="panel-heading"><span>03</span><div><h2>Distribución del local y señalética</h2><p>Selecciona las áreas que existen. Toca las celdas del plano para colocar o mover cada área.</p></div></div>
 <div class="plan-editor"><label class="demo-field"><span>Área o elemento que vas a dibujar</span><select id="area-tool">${areas.map(a=>'<option>'+esc(a)+'</option>').join("")}<option value="__ERASE__">Borrar área</option></select></label><p class="plan-help">Toca y arrastra sobre los cuadritos para formar un rectángulo. En el celular, mantén presionado y desliza.</p><div id="area-grid" class="area-grid" aria-label="Plano cuadriculado interactivo"></div><div class="plan-legend"><span>🟦 Área seleccionada</span><span>🟩 Ruta de circulación sugerida</span><span>🟥 Señalética referencial</span></div><div class="plan-image-panel"><h3>Imagen de distribución y seguridad</h3><p>CAUSA propone ubicación de señales, extintor y botiquín según las áreas marcadas.</p><div id="plan-image"></div><button type="button" class="demo-btn primary" id="download-plan">Descargar imagen del plano (PNG)</button></div></div>
 <label class="demo-field wide"><span>Describe entradas, flujo, adaptaciones o señalética requerida *</span><textarea name="planNotes" rows="3" required>${esc(state.planNotes)}</textarea></label><p class="plan-caution">Croquis ilustrativo de preparación. No es un plano técnico ni reemplaza la revisión profesional.</p></section>
-<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>Se generan para revisar antes de enviar. En esta etapa llevan la marca BORRADOR / NO APROBADO.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
+<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás emitir el PDF final, registrar su huella en ME Network y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
 <section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
 <section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
-<section class="demo-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados aprobados</h2><p>Se mostrarán aquí únicamente después de la aprobación simulada.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Aún no hay certificados aprobados.</p></div></section>
+<section class="demo-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados aprobados</h2><p>Después de aprobar, emite cada certificado. CAUSA guardará el PDF en Supabase y habilitará su descarga y QR de verificación.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Aún no hay certificados aprobados.</p></div></section>
 </form>
-<footer class="demo-footer">CAUSA · Hackathon prototype · Certificados ficticios · Sin blockchain · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
+<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · ME Network sujeto a configuración y confirmación en ME Pass · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
 bind();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
 function bind(){
 $("#applicant-form").addEventListener("input",e=>{if(e.target.name){if(["businessName","businessType","activity","city","address","owner","area","email"].includes(e.target.name))state.business[e.target.name]=e.target.value;else if(["registration","ownerId","addressProof","notes"].includes(e.target.name))state.docs[e.target.name]=e.target.value;else if(e.target.name==="planNotes")state.planNotes=e.target.value;save();updatePreview();renderStatus();}});
-$("#applicant-form").addEventListener("change",e=>{if(e.target.name==="attachments"){const names=Array.from(e.target.files||[]).map(f=>f.name);$("#attachment-names").textContent=names.length?names.join(" · "):"No se seleccionaron archivos.";setNotice("Archivos seleccionados localmente; no se han subido.");}});
+
 $("#send-case").addEventListener("click",()=>{readForm();if(!$("#legal-accept").checked){setNotice("Lee y acepta los términos y el aviso de privacidad antes de continuar.");$("#legal-accept").focus();return;}state.legalAcceptance={version:"0.1-draft",acceptedAt:new Date().toISOString(),demoOnly:true};if(!canSubmit()){setNotice("Completa los datos obligatorios, las 3 referencias documentales, selecciona al menos 2 áreas y describe la distribución.");document.querySelector("#business-panel").scrollIntoView({behavior:"smooth"});return;}if(state.stage==="corrections"){state.stage="resubmitted";}else state.stage="submitted";state.reviewNote="";save();renderStatus();renderReviewer();setNotice("Expediente enviado a la entidad demo.");$("#reviewer-note").scrollIntoView({behavior:"smooth",block:"center"});});
 $("#resend-case").addEventListener("click",()=>{$("#send-case").click();});
 $("#area-tool").addEventListener("change",drawGrid);
@@ -125,6 +128,76 @@ function renderStatus(){const labels=["Borrador","Enviada","Correcciones","Reenv
 function updatePreview(){const target=$("#draft-certs");if(!target)return;if(!validBusiness()){target.innerHTML='<p class="cert-placeholder">Completa nombre, actividad, ciudad, dirección, responsable y área para ver los formatos personalizados.</p>';return;}target.innerHTML=certTypes.map(t=>'<article class="certificate-card draft"><div class="cert-head"><div class="cert-brand">CAUSA<small>DOCUMENTO DE DEMOSTRACIÓN</small></div><div class="cert-stamp">BORRADOR<br>NO APROBADO</div></div><h3 class="cert-title">'+esc(t.title)+'</h3><p class="cert-notice">Vista previa generada con los datos ingresados. No es válido como permiso ni certificado oficial.</p><div class="cert-fields">'+certFields(t)+'</div><div class="draft-mark">VISTA PREVIA · AÚN NO ENVIADO</div></article>').join("");}
 function certFields(t){const b=state.business,d=state.docs;return '<div><small>Negocio</small><b>'+esc(b.businessName)+'</b></div><div><small>Actividad</small><b>'+esc(b.activity)+'</b></div><div><small>Responsable</small><b>'+esc(b.owner)+'</b></div><div><small>Ciudad / dirección</small><b>'+esc(b.city)+' · '+esc(b.address)+'</b></div><div><small>Área</small><b>'+esc(b.area)+' m²</b></div><div><small>Datos / referencia</small><b>'+esc(t.key==="municipal"?d.registration:t.key==="safety"?Object.values(state.planCells).join(", "):d.ownerId+" · "+d.addressProof)+'</b></div><div><small>Alcance</small><b>'+esc(t.scope)+'</b></div>';}
 function renderReviewer(){const n=$("#reviewer-note"),actions=$("#reviewer-actions");if(!n||!actions)return;if(!["submitted","resubmitted","corrections"].includes(state.stage)){n.textContent=state.stage==="approved"?"Entidad demo: expediente aprobado.": "El expediente aparecerá aquí después de enviarlo.";actions.innerHTML="";return;}n.innerHTML='<div class="review-record"><b>Expediente de revisión demo</b><p>Negocio: '+esc(state.business.businessName)+' · Responsable: '+esc(state.business.owner)+'</p><p>Formatos recibidos: '+certTypes.length+' · Áreas: '+esc(Object.values(state.planCells).join(", ")||state.selectedAreas.join(", "))+'</p><p>Documentación: '+esc(state.docs.registration)+', '+esc(state.docs.ownerId)+', '+esc(state.docs.addressProof)+'</p></div>'+(["corrections","resubmitted"].includes(state.stage)&&state.correction?'<div class="correction-note"><b>Observación / última corrección:</b> '+esc(state.correction)+'</div>':"");actions.innerHTML='<label class="demo-field correction-entry"><span>Observación para el solicitante</span><textarea id="demo-correction-note" rows="3" placeholder="Ej.: falta la referencia del documento de uso del local."></textarea></label><button class="demo-btn" id="demo-correction">Solicitar corrección</button><button class="demo-btn primary" id="demo-approve">Aprobar expediente demo</button>';$("#demo-correction").addEventListener("click",()=>{const note=$("#demo-correction-note").value.trim();if(!note){setNotice("Escribe qué dato o documento debe corregir el solicitante.");$("#demo-correction-note").focus();return;}state.stage="corrections";state.correction=note;save();renderStatus();renderReviewer();setNotice("Observación enviada al solicitante. El expediente no está aprobado.");$("#correction-alert").scrollIntoView({behavior:"smooth",block:"start"});});$("#demo-approve").addEventListener("click",()=>{state.stage="approved";state.reviewedAt=new Date().toISOString();save();renderStatus();renderReviewer();renderApproved().catch(e=>setNotice("No se pudieron crear los certificados aprobados: "+e.message));$("#approved-certs").scrollIntoView({behavior:"smooth",block:"start"});});}
-async function renderApproved(){const target=$("#approved-certs");target.innerHTML="";for(const t of certTypes){const record={id:"CAUSA-APPROVED-DEMO-"+t.key.toUpperCase(),business:state.business,docs:state.docs,areas:state.planCells,reviewedAt:state.reviewedAt,status:"APPROVED DEMO"};const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(record)))),b=>b.toString(16).padStart(2,"0")).join("");const qr=await QRCode.toDataURL("CAUSA APPROVED DEMO | "+record.id+" | SHA256:"+hash+" | NOT ON ME NETWORK",{width:150,margin:1});const card=document.createElement("article");card.className="certificate-card approved";card.dataset.certId=record.id;card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO APROBADO · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(t.title.replace("Formato demo · ","Constancia aprobada demo · "))+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es autorización oficial ni está registrada en ME Network.</p><div class="cert-fields">'+certFields(t)+'</div><div class="cert-proof"><img alt="QR del certificado demo" src="'+qr+'"><div><small>Huella SHA-256</small><code>'+hash+'</code><span class="chain-label">No registrado en blockchain</span></div></div><div class="cert-actions"><button class="demo-btn primary" data-print="'+record.id+'">Imprimir / guardar PDF</button></div>';target.appendChild(card);}target.querySelectorAll("[data-print]").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected"));document.querySelector('[data-cert-id="'+btn.dataset.print+'"]').setAttribute("data-print-selected","true");window.print();}));}
+function randomCertificateId(){return "CAUSA-DEMO-"+Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,"0")).join("");}
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
+async function hashPdf(bytes){const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");}
+function drawWrapped(page,text,x,y,font,size,maxWidth,color){const words=String(text||"—").split(/\s+/);let lines=[],line="";for(const word of words){const next=line?line+" "+word:word;if(font.widthOfTextAtSize(next,size)>maxWidth&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);for(const l of lines){page.drawText(l,{x,y,font,size,color});y-=size+5;}return y;}
+async function createCertificatePdf(type,certificateData){
+ const pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ page.drawRectangle({x:0,y:700,width:595.28,height:141.89,color:rgb(0.04,0.12,0.23)});
+ page.drawText("CAUSA",{x:42,y:786,size:27,font:bold,color:rgb(1,1,1)});
+ page.drawText("CERTIFICADO DIGITAL · DEMOSTRACIÓN",{x:42,y:759,size:10,font:bold,color:rgb(0.72,0.84,1)});
+ page.drawText("APROBADO POR ENTIDAD DE PRUEBA",{x:42,y:731,size:10,font:bold,color:rgb(1,0.82,0.54)});
+ page.drawText(type.title.replace("Formato demo · ","Constancia de demostración · "),{x:42,y:666,size:17,font:bold,color:rgb(0.07,0.18,0.31),maxWidth:510});
+ page.drawText("Este documento se emite únicamente para la prueba técnica del concurso HARBOR.",{x:42,y:642,size:9,font,color:rgb(0.65,0.25,0.16)});
+ let y=604;const fields=[["Establecimiento",certificateData.businessName],["Actividad",certificateData.activity],["Responsable",certificateData.owner],["Ciudad",certificateData.city],["Dirección",certificateData.address],["Área declarada",certificateData.area+" m²"],["Referencias declaradas",certificateData.references],["Observaciones",certificateData.notes]];
+ for(const [label,value] of fields){page.drawText(label.toUpperCase(),{x:42,y,size:8,font:bold,color:rgb(0.42,0.5,0.6)});y-=15;y=drawWrapped(page,value,42,y,font,11,350,rgb(0.12,0.2,0.3))-15;}
+ const qrData=await QRCode.toDataURL(createCertificateVerificationUrl(certificateData.certificateId),{width:300,margin:1,errorCorrectionLevel:"M"});
+ const qrBytes=await fetch(qrData).then(r=>r.arrayBuffer()),qr=await pdf.embedPng(qrBytes);
+ page.drawImage(qr,{x:410,y:220,width:135,height:135});
+ page.drawText("ESCANEA PARA",{x:422,y:205,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
+ page.drawText("VERIFICAR",{x:433,y:192,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
+ page.drawText("ID: "+certificateData.certificateId,{x:42,y:125,size:8,font,color:rgb(0.35,0.42,0.52)});
+ page.drawText("La huella SHA-256 y el estado blockchain se consultan al escanear el QR.",{x:42,y:108,size:8,font,color:rgb(0.35,0.42,0.52)});
+ page.drawRectangle({x:30,y:40,width:535,height:42,borderColor:rgb(0.78,0.28,0.22),borderWidth:1});
+ page.drawText("DOCUMENTO FICTICIO · NO ES LICENCIA NI CERTIFICADO OFICIAL",{x:47,y:57,size:9,font:bold,color:rgb(0.65,0.2,0.16)});
+ return new Uint8Array(await pdf.save());
+}
+async function savePendingIssue(id){
+ const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe una emisión pendiente.");
+ if(!supabase)throw new Error("Supabase no está conectado en esta app.");
+ if(!pending.txHash){
+  setNotice("Conectando con ME Pass para registrar la huella…");
+  const wallet=await connectMEWallet();
+  const expectedIssuer=import.meta.env.VITE_ME_ISSUER_WALLET||"";
+  if(expectedIssuer&&wallet.address.toLowerCase()!==expectedIssuer.toLowerCase())throw new Error("Conecta la wallet emisora configurada para CAUSA.");
+  if(wallet.chainId!==Number(import.meta.env.VITE_ME_EVM_CHAIN_ID))throw new Error("La wallet no está en la red ME configurada.");
+  const tx=await registerHashSelfTransfer(pending.documentHash);
+  pending.txHash=tx.hash;pending.chainId=tx.chainId;pending.issuerWallet=tx.address;state.pendingIssues[id]=pending;save();
+ }
+ setNotice("Transacción confirmada. Subiendo el PDF privado a Supabase y verificando la huella…");
+ const {data,error}=await supabase.functions.invoke("register-certificate",{body:{certificateId:pending.certificateId,documentHash:pending.documentHash,certificatePdfBase64:pending.pdfBase64,certificateData:pending.certificateData,txHash:pending.txHash,chainId:pending.chainId,issuerWallet:pending.issuerWallet}});
+ if(error)throw new Error(error.message||"No se pudo guardar el certificado.");
+ if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento.");
+ state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,txHash:pending.txHash,chainId:pending.chainId,issuerWallet:pending.issuerWallet,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true};
+ delete state.pendingIssues[id];save();setNotice("Certificado emitido: PDF guardado en Supabase, SHA-256 registrado y QR de verificación listo.");
+}
+async function issueDemoCertificate(type,id){
+ const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-issue]");
+ const setCardStatus=m=>{if(status)status.textContent=m;};
+ if(state.issued[id]){setCardStatus("Ya emitido y guardado en Supabase.");return;}
+ if(!supabase){setCardStatus("Falta conexión con Supabase.");return;}
+ if(button)button.disabled=true;
+ try{
+  if(!state.pendingIssues[id]){
+   const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
+   const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
+   const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
+   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData,txHash:"",chainId:null,issuerWallet:""};save();
+  }
+  setCardStatus("Preparando transacción en ME Pass…");await savePendingIssue(id);await renderApproved();
+ }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;}
+}
+async function renderApproved(){
+ const target=$("#approved-certs");if(!target)return;target.replaceChildren();
+ for(const t of certTypes){
+  const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
+  const title=t.title.replace("Formato demo · ","Constancia demo · ");
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div><p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"Emisión pendiente. Reintenta para continuar.":"Listo para generar PDF, QR, SHA-256 y registrar en ME Network.")+'</p><div class="cert-actions">'+(issued?'<button class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button class="demo-btn primary" data-issue>'+(pending?"Reintentar emisión":"Emitir PDF + registrar en ME Pass")+'</button>')+'</div>';
+  target.appendChild(card);
+  if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));}
+  else card.querySelector("[data-download-pdf]").addEventListener("click",()=>{const binary=atob(issued.pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CAUSA-"+issued.certificateId+".pdf";a.click();URL.revokeObjectURL(url);});
+ }
+}
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
 render();
