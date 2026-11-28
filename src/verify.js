@@ -22,9 +22,9 @@ async function verify() {
     $("verify-message").textContent = data?.error || "El documento o la transacción no coinciden con el registro.";
     return;
   }
-  $("verify-title").textContent = "Certificado verificado";
+  $("verify-title").textContent = data.demoOnly ? "Certificado de demostración verificado" : "Certificado verificado";
   $("verify-title").className = "status-ok";
-  $("verify-message").textContent = "La huella del documento coincide con el archivo almacenado y con los datos de la transacción consultada en ME Network.";
+  $("verify-message").textContent = data.demoOnly ? "La huella SHA-256 del PDF coincide con el archivo privado de Supabase y con los datos de la transacción consultada en ME Network. Este certificado es de demostración, no oficial." : "La huella del documento coincide con el archivo almacenado y con los datos de la transacción consultada en ME Network.";
   const cert = data.certificate || {};
   const section = $("certificate");
   section.hidden = false;
@@ -34,6 +34,9 @@ async function verify() {
   addField(dl, "Tipo", cert.certificateType);
   addField(dl, "Establecimiento", cert.businessName);
   addField(dl, "Actividad", cert.activity);
+  addField(dl, "Responsable", cert.owner);
+  addField(dl, "Dirección", cert.address);
+  addField(dl, "Área", cert.area ? cert.area + " m²" : "—");
   addField(dl, "Ciudad", cert.city);
   addField(dl, "Entidad emisora", cert.issuer);
   addField(dl, "Estado", cert.status);
@@ -50,6 +53,8 @@ async function verify() {
   addField(proofDl, "Wallet emisora", data.issuerWallet);
   addField(proofDl, "Archivo coincide", data.checks?.storedFileHashMatches ? "Sí" : "No");
   addField(proofDl, "Transacción coincide", data.checks?.meNetworkTransactionMatches ? "Sí" : "No");
+  addField(proofDl, "Archivo", data.fileMimeType || "—");
+  addField(proofDl, "Estado de revocación", data.checks?.notRevoked ? "No revocado" : "Revocado");
   proof.append(proofDl);
   if (data.downloadUrl) {
     $("download").href = data.downloadUrl;
