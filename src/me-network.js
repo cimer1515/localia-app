@@ -1,5 +1,4 @@
-import { BrowserProvider, Contract, keccak256 } from "ethers";
-import { hashDocument } from "./document-hash.js";
+import { BrowserProvider, Contract, keccak256, parseEther } from "ethers";
 
 const registryAbi = [
   "function owner() view returns (address)",
@@ -37,7 +36,7 @@ export function getConnectedAddress() {
 
 async function getRegistry(write = false) {
   if (!browserProvider || !connectedAddress) throw new Error("Conecta primero tu wallet a ME Network.");
-  if (!registryAddress) throw new Error("Falta configurar VITE_LOCALIA_REGISTRY_ADDRESS después de desplegar el contrato.");
+  if (!registryAddress) throw new Error("Falta configurar VITE_CAUSA_REGISTRY_ADDRESS después de desplegar el contrato.");
   const signerOrProvider = write ? await browserProvider.getSigner() : browserProvider;
   return new Contract(registryAddress, registryAbi, signerOrProvider);
 }
@@ -51,6 +50,26 @@ export async function registerDocumentHash(credentialId, documentHash) {
   const registry = await getRegistry(true);
   const tx = await registry.registerCredential(credentialId, documentHash);
   return await tx.wait();
+}
+
+/** Registers the certificate SHA-256 in a native self-transfer.
+ * Sends 0.000001 native ME value to the connected wallet itself and places
+ * the 32-byte SHA-256 digest in transaction calldata. Gas is charged separately.
+ */
+export async function registerHashSelfTransfer(documentHash) {
+  if (!browserProvider || !connectedAddress) throw new Error("Conecta primero tu wallet a ME Network.");
+  const hash = String(documentHash || "").replace(/^0x/i, "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error("El SHA-256 debe contener exactamente 32 bytes.");
+  const signer = await browserProvider.getSigner();
+  const tx = await signer.sendTransaction({
+    to: connectedAddress,
+    value: parseEther("0.000001"),
+    data: "0x" + hash
+  });
+  const receipt = await tx.wait();
+  if (!receipt || receipt.status !== 1) throw new Error("La transacción de registro no se confirmó correctamente.");
+  const network = await browserProvider.getNetwork();
+  return { hash: receipt.hash, chainId: Number(network.chainId), address: connectedAddress };
 }
 
 export async function verifyDocumentHash(credentialId, documentHash) {

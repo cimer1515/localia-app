@@ -6,6 +6,7 @@ on:
       - preparacion-final
       - demo-certificates-test
       - main
+      - supabase-causa-certificates
   pull_request:
     branches:
       - main
@@ -26,5 +27,5 @@ jobs:
         run: npm test
       - name: Build Vite app
         run: npm run build
-      - name: Verify demo page is included
-        run: test -f dist/demo.html
+      - name: Verify demo and certificate verification pages are included
+        run: test -f dist/demo.html && test -f dist/verify.html
