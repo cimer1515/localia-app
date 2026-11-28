@@ -34,9 +34,10 @@ Deno.serve(async (request) => {
     const rpcUrl = Deno.env.get("ME_EVM_RPC_URL");
     const expectedChainId = Number(Deno.env.get("ME_EVM_CHAIN_ID"));
     const expectedValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
+    const configuredIssuer = Deno.env.get("ME_ISSUER_WALLET")?.toLowerCase();
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!rpcUrl || !Number.isInteger(expectedChainId) || expectedChainId <= 0 || !supabaseUrl || !serviceKey) {
+    if (!rpcUrl || !Number.isInteger(expectedChainId) || expectedChainId <= 0 || !configuredIssuer || !/^0x[a-f0-9]{40}$/.test(configuredIssuer) || !supabaseUrl || !serviceKey) {
       return json({ error: "Server configuration is incomplete." }, 503);
     }
 
@@ -47,9 +48,15 @@ Deno.serve(async (request) => {
         typeof certificatePayload !== "string" || certificatePayload.length > 500_000 ||
         typeof txHash !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(txHash) ||
         Number(chainId) !== expectedChainId ||
-        typeof issuerWallet !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(issuerWallet)) {
+        typeof issuerWallet !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(issuerWallet) ||
+        issuerWallet.toLowerCase() !== configuredIssuer) {
       return json({ error: "Invalid certificate registration payload." }, 400);
     }
+
+    let parsedPayload: unknown;
+    try { parsedPayload = JSON.parse(certificatePayload); } catch { return json({ error: "Certificate payload must be valid JSON." }, 400); }
+    if (!parsedPayload || typeof parsedPayload !== "object" || Array.isArray(parsedPayload)) return json({ error: "Certificate payload must be a JSON object." }, 400);
+    if (new TextEncoder().encode(certificatePayload).length > 500_000) return json({ error: "Certificate payload exceeds the size limit." }, 413);
 
     if (await sha256Hex(certificatePayload) !== documentHash) {
       return json({ error: "The certificate payload does not match its SHA-256 fingerprint." }, 400);
@@ -77,11 +84,11 @@ Deno.serve(async (request) => {
     const bytes = new TextEncoder().encode(certificatePayload);
     const { error: uploadError } = await admin.storage.from("causa-certificates").upload(
       storagePath, new Blob([bytes], { type: "application/json" }),
-      { upsert: true, contentType: "application/json" }
+      { upsert: false, contentType: "application/json" }
     );
     if (uploadError) throw new Error("Certificate storage failed: " + uploadError.message);
 
-    const { error: insertError } = await admin.from("causa_certificates").upsert({
+    const { error: insertError } = await admin.from("causa_certificates").insert({
       certificate_id: certificateId,
       document_hash: documentHash,
       tx_hash: txHash,
@@ -89,7 +96,7 @@ Deno.serve(async (request) => {
       issuer_wallet: issuerWallet,
       storage_path: storagePath,
       status: "demo",
-    }, { onConflict: "certificate_id" });
+    });
     if (insertError) throw new Error("Certificate metadata storage failed: " + insertError.message);
 
     return json({ stored: true, certificateId, documentHash, txHash, chainId: expectedChainId });
