@@ -8,7 +8,8 @@ export default defineConfig({
       input: {
         app: resolve(process.cwd(), "index.html"),
         demo: resolve(process.cwd(), "demo.html"),
-        verify: resolve(process.cwd(), "verify.html"),\n        admin: resolve(process.cwd(), "admin.html")
+        verify: resolve(process.cwd(), "verify.html"),
+        admin: resolve(process.cwd(), "admin.html")
       }
     }
   }
