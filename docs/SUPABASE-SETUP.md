@@ -28,7 +28,6 @@ It creates `public.causa_certificates` with RLS enabled and no direct anon/authe
 Set the following Edge Function secrets/variables in Supabase (Project → Edge Functions → Secrets, or Supabase CLI):
 - `ME_EVM_RPC_URL`: official ME Network EVM RPC URL.
 - `ME_EVM_CHAIN_ID`: official numeric EVM chain ID.
-- `ME_ISSUER_WALLET`: the authorized issuer's public EVM wallet address (`0x...`); this is an address, never a private key.
 - `ME_TX_VALUE_WEI=1000000000000`: demo native self-transfer amount (0.000001 assuming 18 decimals).
 - `ME_ISSUER_WALLET`: same authorized public issuer address as above; the registration function rejects any other wallet.
 
