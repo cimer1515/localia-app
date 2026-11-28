@@ -51,7 +51,8 @@ export function createCredentialId() {
 
 export async function registerDocumentHash(credentialId, documentHash) {
   const registry = await getRegistry(true);
-  const tx = await registry.registerCredential(credentialId, documentHash);
+  const normalizedHash = String(documentHash || "").startsWith("0x") ? documentHash : "0x" + documentHash;
+  const tx = await registry.registerCredential(credentialId, normalizedHash);
   return await tx.wait();
 }
 
@@ -77,7 +78,8 @@ export async function registerHashSelfTransfer(documentHash) {
 
 export async function verifyDocumentHash(credentialId, documentHash) {
   const registry = await getRegistry(false);
-  return await registry.verifyCredential(credentialId, documentHash);
+  const normalizedHash = String(documentHash || "").startsWith("0x") ? documentHash : "0x" + documentHash;
+  return await registry.verifyCredential(credentialId, normalizedHash);
 }
 
 export async function authorizeIssuer(issuerAddress) {
