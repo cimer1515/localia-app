@@ -1,8 +1,10 @@
 import QRCode from "qrcode";
-import { connectMEWallet, registerDocumentHash, createCredentialId } from "./me-network.js";
+import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
+import { persistCertificateToSupabase, createCertificateVerificationUrl } from "./supabase.js";
 import "./workflow.css";
 
-const STORAGE_KEY = "localia.case.v1";
+const STORAGE_KEY = "causa.case.v1";
+const LEGACY_STORAGE_KEY = "localia.case.v1";
 const DEMO_REVIEW_PIN = "CAUSA-DEMO-2026";
 const DEMO_ISSUER = "Entidad demostrativa CAUSA (no oficial)";
 const AREA_TYPES = {
@@ -57,7 +59,7 @@ async function createVault(passphrase) {
   await saveEncryptedCase();
 }
 async function unlockVault(passphrase) {
-  const record = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  const record = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
   if (!record) throw new Error("No existe un expediente cifrado en este navegador.");
   saltBytes = fromBase64(record.salt);
   cryptoKey = await deriveKey(passphrase, saltBytes);
@@ -368,11 +370,12 @@ async function issueDemoCertificate() {
   if(caseData.status!=="approved")return;
   const certificates=[];
   for(const type of DEMO_CERTIFICATE_TYPES){
-    const certificateId="LOC-DEMO-"+type.key.toUpperCase()+"-"+randomHex(6).toUpperCase();
+    const certificateId="CAUSA-DEMO-"+type.key.toUpperCase()+"-"+randomHex(16).toUpperCase();
     const summary={certificateId,certificateType:type.title,scope:type.scope,businessName:caseData.form.businessName,activity:caseData.form.activity,city:caseData.form.city,issuer:DEMO_ISSUER,approvedAt:caseData.approvedAt,status:"DEMO - NOT OFFICIAL"};
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(summary)));
+    const certificatePayload=JSON.stringify(summary);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(certificatePayload));
     const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-    certificates.push({...summary,documentHash:hash});
+    certificates.push({...summary,documentHash:hash,certificatePayload});
   }
   caseData.certificates=certificates;caseData.certificate=certificates[0];caseData.status="issued";
   await saveEncryptedCase();
@@ -384,17 +387,17 @@ async function renderCertificate() {
   panel.classList.remove("hidden");
   let html="";
   for(const c of list){
-    const qrPayload=c.meTxHash
-      ? "CAUSA-ME-MAINNET|ID:"+c.certificateId+"|HASH:"+c.documentHash+"|TX:"+c.meTxHash+"|CHAIN:"+c.meChainId+"|DEMO-NOT-OFFICIAL"
+    const qrPayload=c.meTxHash && c.supabaseStored
+      ? createCertificateVerificationUrl(c.certificateId)
       : "CAUSA-DEMO-CERT|ID:"+c.certificateId+"|HASH:"+c.documentHash+"|STATUS:NOT-ON-CHAIN|DEMO-NOT-OFFICIAL";
     let qr="";try{qr=await QRCode.toDataURL(qrPayload,{width:180,margin:1,errorCorrectionLevel:"M"});}catch{}
     const chainStatus=c.meTxHash
-      ? '<small class="chain-status">Registrado en ME Network mainnet</small><small>Tx: <code>'+escapeHtml(c.meTxHash)+'</code></small>'
+      ? '<small class="chain-status">Transacción registrada en ME Network</small><small>Tx: <code>'+escapeHtml(c.meTxHash)+'</code></small>'+(c.supabaseStored?'<small>Certificado guardado · QR de verificación activo</small>':'<small class="chain-status pending">Falta guardar el certificado en Supabase</small>')
       : '<small class="chain-status pending">Aún no registrado en blockchain</small>';
     html+='<div class="demo-certificate"><div class="cert-top">CAUSA <span>CONSTANCIA DE DEMOSTRACIÓN</span></div><div class="cert-stamp">DEMO<br>NO OFICIAL</div><h3>'+escapeHtml(c.certificateType||"Constancia de flujo de aprobación")+'</h3><p>Este documento demuestra que la entidad de prueba revisó el expediente. <b>No es permiso de funcionamiento ni certificado emitido por autoridad pública.</b></p><div class="cert-data"><div><small>Establecimiento</small><b>'+escapeHtml(c.businessName)+'</b></div><div><small>Actividad</small><b>'+escapeHtml(c.activity)+'</b></div><div><small>Ciudad</small><b>'+escapeHtml(c.city)+'</b></div><div><small>Entidad demo</small><b>'+escapeHtml(c.issuer)+'</b></div><div><small>ID</small><b>'+escapeHtml(c.certificateId)+'</b></div><div><small>Fecha de aprobación</small><b>'+new Date(c.approvedAt).toLocaleString("es-EC")+'</b></div></div><div class="cert-bottom">'+(qr?'<img src="'+qr+'" alt="QR de certificado demo">':"")+'<div><small>Huella SHA-256</small><code>'+c.documentHash+'</code>'+chainStatus+'<small>El registro blockchain contiene solo ID opaco y hash; no datos personales.</small></div></div></div>';
   }
   const registered=list.filter(c=>c.meTxHash).length;
-  const pending=list.length-registered;
+  const pending=list.filter(c=>!c.meTxHash||!c.supabaseStored).length;
   const chainButton=pending
     ? '<button class="primary-btn" id="register-me-chain">Conectar wallet y registrar constancias demo en ME Network</button>'
     : '<p class="chain-status">Todas las constancias demo tienen registro en ME Network.</p>';
@@ -409,15 +412,20 @@ async function renderCertificate() {
       try{
         const wallet=await connectMEWallet();
         for(const cert of list){
-          if(cert.meTxHash)continue;
-          button.textContent="Registra "+cert.certificateType+" en ME Network...";
-          cert.meCredentialId=cert.meCredentialId||createCredentialId();
-          await saveEncryptedCase();
-          const receipt=await registerDocumentHash(cert.meCredentialId,"0x"+cert.documentHash);
-          cert.meTxHash=receipt.hash;cert.meChainId=wallet.chainId;cert.meIssuer=wallet.address;
-          await saveEncryptedCase();
+          if(!cert.meTxHash){
+            button.textContent="Registra "+cert.certificateType+" en ME Network...";
+            const receipt=await registerHashSelfTransfer(cert.documentHash);
+            cert.meTxHash=receipt.hash;cert.meChainId=receipt.chainId;cert.meIssuer=receipt.address;
+            await saveEncryptedCase();
+          }
+          if(!cert.supabaseStored){
+            button.textContent="Guardando certificado y datos de verificación...";
+            await persistCertificateToSupabase(cert);
+            cert.supabaseStored=true;
+            await saveEncryptedCase();
+          }
         }
-        $("#vault-note").textContent="Constancias demo registradas en ME Network. Revisa los hashes de transacción y el explorador oficial.";
+        $("#vault-note").textContent="Constancias demo registradas en ME Network y guardadas en Supabase. Escanea el QR para verificar ambas partes.";
         await renderCertificate();
       }catch(error){
         $("#vault-note").textContent="No se pudo registrar en ME Network: "+(error?.shortMessage||error?.message||String(error));
