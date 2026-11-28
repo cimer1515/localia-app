@@ -64,7 +64,8 @@ $("upload-form").addEventListener("submit",async e=>{
   setStatus("Confirma en ME Pass la transacción de 0.000001 ME a tu misma wallet. El gas se cobra aparte.");
   const tx=await registerHashSelfTransfer(selectedHash);
   setStatus("Transacción confirmada. Guardando el archivo privado y su historial…");
-  const certificateData={certificateId,certificateType:"PDF de demostración cargado por administrador",businessName:"Documento CAUSA",issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};\n  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData,txHash:tx.hash,chainId:tx.chainId,issuerWallet:tx.address});
+  const certificateData={certificateId,certificateType:"PDF de demostración cargado por administrador",businessName:"Documento CAUSA",issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};
+  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData,txHash:tx.hash,chainId:tx.chainId,issuerWallet:tx.address});
   setStatus("Certificado "+(mode==="update"?"actualizado":"subido")+" correctamente. Versión "+data.version+". TX: "+tx.hash,"ok");
   $("cert-file").value="";selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";
   await refreshList();
