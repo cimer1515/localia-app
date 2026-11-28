@@ -170,7 +170,7 @@ async function savePendingIssue(id){
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
  if(!pending.txHash||!pending.contractTxHash){
   const wallet=await connectMEWallet();
-  if(wallet.address.toLowerCase()!==(import.meta.env.VITE_ME_ISSUER_WALLET||"").toLowerCase())throw new Error("Conecta la wallet emisora configurada para CAUSA.");
+  if(import.meta.env.VITE_ME_ISSUER_WALLET&&wallet.address.toLowerCase()!==import.meta.env.VITE_ME_ISSUER_WALLET.toLowerCase())throw new Error("La wallet conectada no coincide con la emisora configurada para CAUSA.");
   if(wallet.chainId!==Number(import.meta.env.VITE_ME_EVM_CHAIN_ID))throw new Error("La wallet no está en la red ME configurada.");
   if(!pending.txHash){
    setNotice("Paso 1/2: confirma en ME Pass la transferencia mínima de 0.000001 ME con el SHA-256 en los datos.");
