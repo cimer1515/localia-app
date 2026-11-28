@@ -67,7 +67,8 @@ Deno.serve(async (request) => {
     if (hashMatches) {
       try { certificate = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* report invalid payload */ }
     }
-    const verified = Boolean(hashMatches && txMatches && certificate);
+    const notRevoked = String(record.status || "").toLowerCase() !== "revoked";
+    const verified = Boolean(hashMatches && txMatches && certificate && notRevoked);
     return json({
       verified,
       certificate,
