@@ -18,8 +18,10 @@ The publishable key is intended for frontend use, but database permissions must 
 
 ## Database and private storage
 
-Apply the migration:
-`supabase/migrations/20261128_create_causa_certificates.sql`
+Apply the migrations:
+- `supabase/migrations/20261128_create_causa_certificates.sql`
+- `supabase/migrations/20261128_causa_certificate_admin_and_audit.sql`
+- `supabase/migrations/20261128_causa_explicit_client_denials.sql`
 
 It creates `public.causa_certificates` with RLS enabled and no direct anon/authenticated table access, and a **private** `causa-certificates` Storage bucket. Public QR lookup is performed through the Edge Function; the function issues a short-lived signed URL for the stored certificate JSON.
 
