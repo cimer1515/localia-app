@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { supabase, createCertificateVerificationUrl } from "./supabase.js";
-import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
+import { connectMEWallet, registerHashSelfTransfer, registerDocumentHash, createCredentialId } from "./me-network.js";
 import "./demo.css";
 
 const root=document.querySelector("#causa-demo");
@@ -156,21 +156,28 @@ async function createCertificatePdf(type,certificateData){
 async function savePendingIssue(id){
  const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe una emisión pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- if(!pending.txHash){
-  setNotice("Conectando con ME Pass para registrar la huella…");
+ if(!pending.txHash||!pending.contractTxHash){
   const wallet=await connectMEWallet();
-  const expectedIssuer=import.meta.env.VITE_ME_ISSUER_WALLET||"";
-  if(expectedIssuer&&wallet.address.toLowerCase()!==expectedIssuer.toLowerCase())throw new Error("Conecta la wallet emisora configurada para CAUSA.");
+  if(wallet.address.toLowerCase()!==(import.meta.env.VITE_ME_ISSUER_WALLET||"").toLowerCase())throw new Error("Conecta la wallet emisora configurada para CAUSA.");
   if(wallet.chainId!==Number(import.meta.env.VITE_ME_EVM_CHAIN_ID))throw new Error("La wallet no está en la red ME configurada.");
-  const tx=await registerHashSelfTransfer(pending.documentHash);
-  pending.txHash=tx.hash;pending.chainId=tx.chainId;pending.issuerWallet=tx.address;state.pendingIssues[id]=pending;save();
+  if(!pending.txHash){
+   setNotice("Paso 1/2: confirma en ME Pass la transferencia mínima de 0.000001 ME con el SHA-256 en los datos.");
+   const tx=await registerHashSelfTransfer(pending.documentHash);
+   pending.txHash=tx.hash;pending.chainId=tx.chainId;pending.issuerWallet=tx.address;state.pendingIssues[id]=pending;save();
+  }
+  if(!pending.contractTxHash){
+   setNotice("Paso 2/2: confirma en ME Pass la llamada al contrato CAUSA para registrar la huella on-chain.");
+   const receipt=await registerDocumentHash(pending.credentialId,"0x"+pending.documentHash);
+   if(!receipt||receipt.status!==1)throw new Error("El contrato CAUSA no confirmó el registro on-chain.");
+   pending.contractTxHash=receipt.hash;pending.registryAddress=import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS||"";state.pendingIssues[id]=pending;save();
+  }
  }
- setNotice("Transacción confirmada. Subiendo el PDF privado a Supabase y verificando la huella…");
- const {data,error}=await supabase.functions.invoke("register-certificate",{body:{certificateId:pending.certificateId,documentHash:pending.documentHash,certificatePdfBase64:pending.pdfBase64,certificateData:pending.certificateData,txHash:pending.txHash,chainId:pending.chainId,issuerWallet:pending.issuerWallet}});
+ setNotice("Las dos transacciones están confirmadas. Validando ambas y guardando el PDF privado en Supabase…");
+ const {data,error}=await supabase.functions.invoke("register-certificate",{body:{certificateId:pending.certificateId,documentHash:pending.documentHash,certificatePdfBase64:pending.pdfBase64,certificateData:pending.certificateData,txHash:pending.txHash,contractTxHash:pending.contractTxHash,credentialId:pending.credentialId,registryAddress:pending.registryAddress,chainId:pending.chainId,issuerWallet:pending.issuerWallet}});
  if(error)throw new Error(error.message||"No se pudo guardar el certificado.");
  if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento.");
- state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,txHash:pending.txHash,chainId:pending.chainId,issuerWallet:pending.issuerWallet,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true};
- delete state.pendingIssues[id];save();setNotice("Certificado emitido: PDF guardado en Supabase, SHA-256 registrado y QR de verificación listo.");
+ state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,txHash:pending.txHash,contractTxHash:pending.contractTxHash,credentialId:pending.credentialId,registryAddress:pending.registryAddress,chainId:pending.chainId,issuerWallet:pending.issuerWallet,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true};
+ delete state.pendingIssues[id];save();setNotice("Certificado emitido: PDF en Supabase, SHA-256 en la transacción y registro del contrato CAUSA verificados. QR listo.");
 }
 async function issueDemoCertificate(type,id){
  const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-issue]");
@@ -183,7 +190,7 @@ async function issueDemoCertificate(type,id){
    const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
    const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
    const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
-   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData,txHash:"",chainId:null,issuerWallet:""};save();
+   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData,credentialId:createCredentialId(),txHash:"",contractTxHash:"",registryAddress:"",chainId:null,issuerWallet:""};save();
   }
   setCardStatus("Preparando transacción en ME Pass…");await savePendingIssue(id);await renderApproved();
  }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;}
