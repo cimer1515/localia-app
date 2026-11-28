@@ -7,7 +7,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: resolve(process.cwd(), "index.html"),
-        demo: resolve(process.cwd(), "demo.html")
+        demo: resolve(process.cwd(), "demo.html"),
+        verify: resolve(process.cwd(), "verify.html")
       }
     }
   }
