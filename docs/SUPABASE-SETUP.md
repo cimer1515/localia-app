@@ -28,7 +28,9 @@ It creates `public.causa_certificates` with RLS enabled and no direct anon/authe
 Set the following Edge Function secrets/variables in Supabase (Project → Edge Functions → Secrets, or Supabase CLI):
 - `ME_EVM_RPC_URL`: official ME Network EVM RPC URL.
 - `ME_EVM_CHAIN_ID`: official numeric EVM chain ID.
+- `ME_ISSUER_WALLET`: the authorized issuer's public EVM wallet address (`0x...`); this is an address, never a private key.
 - `ME_TX_VALUE_WEI=1000000000000`: demo native self-transfer amount (0.000001 assuming 18 decimals).
+- `ME_ISSUER_WALLET`: same authorized public issuer address as above; the registration function rejects any other wallet.
 
 Supabase Edge Functions provide `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in their runtime environment. If the project does not provide these automatically, set them as Supabase-managed secrets; never expose them to the frontend.
 
@@ -41,7 +43,7 @@ supabase functions deploy register-certificate --no-verify-jwt
 supabase functions deploy verify-certificate --no-verify-jwt
 ```
 
-The functions have JWT verification disabled because they are called by a QR viewer using the publishable key. **They do not trust the request:** registration validates the ME Network chain ID, successful receipt, sender=recipient, configured native value, exact transaction calldata SHA-256, and SHA-256 of the exact certificate payload before storing it. The verification function rechecks the stored file and transaction.
+The functions have JWT verification disabled because they are called by a QR viewer using the publishable key. **They do not trust the request:** registration validates the configured issuer address, ME Network chain ID, successful receipt, sender=recipient, configured native value, exact transaction calldata SHA-256, and SHA-256 of the exact certificate payload before storing it. Certificate files cannot be overwritten, and revoked records fail QR verification. The verification function rechecks the stored file and transaction.
 
 ## App flow
 
