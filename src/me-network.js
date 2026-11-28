@@ -120,6 +120,14 @@ export function disconnectMEWallet() {
   connectedChainId = null;
 }
 
+export async function assertCAUSARegistryReady() {
+  if (!browserProvider || !connectedAddress) throw new Error("Conecta primero ME Pass a ME Network.");
+  if (!/^0x[a-fA-F0-9]{40}$/.test(registryAddress)) throw new Error("El contrato CAUSA aún no está desplegado/configurado. No se enviará ninguna transacción.");
+  const code = await browserProvider.getCode(registryAddress);
+  if (!code || code === "0x") throw new Error("No hay contrato CAUSA desplegado en la dirección configurada. No se enviará ninguna transacción.");
+  return registryAddress;
+}
+
 async function getRegistry(write = false) {
   if (!browserProvider || !connectedAddress) throw new Error("Conecta primero ME Pass a ME Network.");
   if (!/^0x[a-fA-F0-9]{40}$/.test(registryAddress)) throw new Error("El contrato CAUSA todavía no está configurado. Conecta ME Pass después de desplegar el registro.");
@@ -143,7 +151,7 @@ export async function registerDocumentHash(credentialId, documentHash) {
  */
 export async function registerHashSelfTransfer(documentHash) {
   if (!browserProvider || !connectedAddress) throw new Error("Conecta primero ME Pass a ME Network.");
-  const hash = String(documentHash || "").replace(/^0x/i, "").toLowerCase();
+  await assertCAUSARegistryReady();\n  const hash = String(documentHash || "").replace(/^0x/i, "").toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error("El SHA-256 debe contener exactamente 32 bytes.");
   const signer = await browserProvider.getSigner();
   const tx = await signer.sendTransaction({ to: connectedAddress, value: parseEther("0.000001"), data: "0x" + hash });
