@@ -2,7 +2,7 @@
 verify_jwt = false
 
 [functions.verify-certificate]
-verify_jwt = false\n
+verify_jwt = false
 
 [functions.manage-certificates]
 verify_jwt = true
