@@ -2,6 +2,9 @@
   command = "npm run build"
   publish = "dist"
 
+[build.environment]
+  VITE_ME_EVM_CHAIN_ID = "400"
+
 # Security headers for the static prototype. Review CSP against integrations before production.
 [[headers]]
   for = "/*"
