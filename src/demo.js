@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { supabase, createCertificateVerificationUrl } from "./supabase.js";
-import { connectMEWallet, registerHashSelfTransfer, registerDocumentHash, createCredentialId } from "./me-network.js";
+import { connectMEWallet, getMEWalletStatus, registerHashSelfTransfer, registerDocumentHash, createCredentialId } from "./me-network.js";
 import "./demo.css";
 
 const root=document.querySelector("#causa-demo");
@@ -23,11 +23,22 @@ function setNotice(msg){const n=$("#notice");if(n)n.textContent=msg;}
 function validBusiness(){const b=state.business;return !!(b.businessName.trim()&&b.activity.trim()&&b.city.trim()&&b.address.trim()&&b.owner.trim()&&Number(b.area)>=8);}
 function validDocs(){return !!(state.docs.registration.trim()&&state.docs.ownerId.trim()&&state.docs.addressProof.trim()&&state.planNotes.trim()&&Object.values(state.planCells).length>=2);}
 function canSubmit(){return validBusiness()&&validDocs();}
+function bindMEPassConnect(){
+ const button=$("#connect-me-pass"),status=$("#me-pass-status");if(!button||!status)return;
+ const current=getMEWalletStatus();
+ if(current.connected){status.textContent="Conectada: "+current.address+" · Chain ID "+current.chainId+" · "+current.providerName;button.textContent="Reconectar / cambiar cuenta";}
+ button.addEventListener("click",async()=>{
+  button.disabled=true;status.textContent="Esperando autorización de conexión en ME Pass…";
+  try{const wallet=await connectMEWallet();status.textContent="ME Pass conectada: "+wallet.address+" · ME Network EVM (Chain ID "+wallet.chainId+"). Ya puedes continuar con la emisión demo.";status.className="wallet-status wallet-connected";button.textContent="ME Pass conectada";}
+  catch(e){status.textContent=e.message||"No se pudo conectar ME Pass.";status.className="wallet-status wallet-error";}
+  finally{button.disabled=false;}
+ });
+}
 function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
 <header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><span class="demo-chip">UNA SOLA PANTALLA</span></header>
 <section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
-<div class="demo-alert"><b>Demostración HARBOR:</b> utiliza datos ficticios. La aprobación es de entidad de prueba. Tras aprobar, CAUSA genera el PDF, calcula SHA-256, solicita la transacción en ME Pass y guarda el PDF en Supabase. No constituye un permiso oficial.</div>
+<div class="demo-alert"><b>Demostración HARBOR:</b> utiliza datos ficticios. La aprobación es de entidad de prueba. Tras aprobar, CAUSA genera el PDF, calcula SHA-256, solicita la transacción en ME Pass y guarda el PDF en Supabase. No constituye un permiso oficial.</div>\n<section class="demo-panel me-pass-panel"><div class="panel-heading"><span>ME</span><div><h2>Conectar ME Pass</h2><p>Conecta tu wallet EVM de ME Pass. CAUSA comprobará la red de prueba y solicitará tu autorización antes de cualquier transacción.</p></div></div><div id="me-pass-status" class="wallet-status" aria-live="polite">Wallet no conectada. No se solicitará ninguna firma hasta que inicies una emisión.</div><button type="button" class="demo-btn primary" id="connect-me-pass">Conectar ME Pass a ME Network</button><p class="wallet-note">No ingreses frase semilla, clave privada ni contraseña de ME Pass en CAUSA.</p></section>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
 <form id="applicant-form" class="single-form">
 <section class="demo-panel" id="business-panel"><div class="panel-heading"><span>01</span><div><h2>Datos del negocio</h2><p>Completa los datos del establecimiento y del solicitante.</p></div></div>
@@ -58,7 +69,7 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados aprobados</h2><p>Después de aprobar, emite cada certificado. CAUSA guardará el PDF en Supabase y habilitará su descarga y QR de verificación.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Aún no hay certificados aprobados.</p></div></section>
 </form>
 <footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · ME Network sujeto a configuración y confirmación en ME Pass · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
-bind();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
+bind();bindMEPassConnect();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
 function bind(){
