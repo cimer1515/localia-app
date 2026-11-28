@@ -25,10 +25,14 @@ export async function persistCertificateToSupabase(record) {
     body: {
       certificateId: record.certificateId,
       documentHash: record.documentHash,
-      certificatePayload: record.certificatePayload,
-      txHash: record.meTxHash,
-      chainId: record.meChainId,
-      issuerWallet: record.meIssuer
+      certificatePdfBase64: record.certificatePdfBase64 ?? record.pdfBase64,
+      certificateData: record.certificateData,
+      txHash: record.txHash ?? record.meTxHash,
+      contractTxHash: record.contractTxHash,
+      credentialId: record.credentialId,
+      registryAddress: record.registryAddress,
+      chainId: record.chainId ?? record.meChainId,
+      issuerWallet: record.issuerWallet ?? record.meIssuer
     }
   });
   if (error) throw new Error(error.message || "No se pudo guardar el certificado en Supabase.");
