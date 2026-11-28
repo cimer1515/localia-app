@@ -47,7 +47,7 @@ $("generate-id").addEventListener("click",()=>{$("cert-id").value=randomId();});
 $("cert-file").addEventListener("change",async()=>{
  const file=$("cert-file").files?.[0];selectedPdfBase64="";selectedHash="";
  if(!file){$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";return;}
- if(file.type!=="application/pdf"||file.size>1000000){$("hash-preview").textContent="Selecciona un PDF válido de máximo 1 MB.";return;}
+ if((file.type&&file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))||file.size>1000000){$("hash-preview").textContent="Selecciona un PDF válido de máximo 1 MB.";return;}
  try{const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw new Error("El archivo no tiene una cabecera PDF válida.");selectedHash=await sha256(bytes);selectedPdfBase64=bytesToBase64(bytes);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. Confirma en ME Pass una transacción de 0.000001 ME con esta huella.";}
  catch(err){selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="PDF inválido: "+err.message;}
 });
