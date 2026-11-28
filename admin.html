@@ -28,16 +28,16 @@
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>Panel de certificados</h2><button class="secondary" id="logout">Cerrar sesión</button></div>
     <div class="status" id="status">Conectando…</div>
     <h2>Subir o actualizar</h2>
-    <p class="small">Selecciona un archivo JSON. CAUSA calcula su SHA-256, solicita la transacción a tu wallet ME Pass y después lo guarda en Storage privado. La actualización crea una nueva versión y conserva el historial.</p>
+    <p class="small">Selecciona un PDF de demostración. CAUSA calcula el SHA-256 del archivo final, solicita a ME Pass una transferencia de 0.000001 ME a la misma wallet con el hash en los datos de la transacción y lo guarda en Storage privado. Las actualizaciones crean una nueva versión y conservan el historial.</p>
     <form id="upload-form">
       <div class="grid">
         <label>Operación<select id="mode"><option value="upload">Subir certificado nuevo</option><option value="update">Actualizar versión existente</option></select></label>
         <label>ID del certificado<input id="cert-id" required minlength="20" maxlength="160" pattern="[A-Za-z0-9_-]+" placeholder="ID único del certificado"></label>
-        <label>Estado inicial<select id="cert-status"><option value="demo">Demostración (no oficial)</option><option value="active">Activo (solo certificado legalmente emitido)</option></select></label>
-        <label>Archivo certificado JSON<input id="cert-file" type="file" accept="application/json,.json" required></label>
+        <label>Estado inicial<select id="cert-status" disabled><option value="demo">Demostración (no oficial)</option></select></label>
+        <label>Archivo certificado PDF<input id="cert-file" type="file" accept="application/pdf,.pdf" required></label>
       </div>
       <button type="button" class="secondary" id="generate-id">Generar ID nuevo</button>
-      <div class="status" id="hash-preview">Selecciona el archivo para calcular la huella SHA-256.</div>
+      <div class="status" id="hash-preview">Selecciona un PDF para calcular la huella SHA-256.</div>
       <button type="submit" id="save-certificate">Firmar transacción y guardar</button>
     </form>
     <h2 style="margin-top:28px">Certificados almacenados</h2>
