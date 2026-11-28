@@ -6,6 +6,7 @@ on:
       - preparacion-final
       - demo-certificates-test
       - main
+      - supabase-causa-certificates
   pull_request:
     branches:
       - main
