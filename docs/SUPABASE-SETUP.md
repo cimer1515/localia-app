@@ -59,3 +59,21 @@ The functions have JWT verification disabled because they are called by a QR vie
 - The current certificate is a JSON data snapshot, not a digitally signed official PDF. The existing print-to-PDF UI remains a browser print workflow.
 - This is not an authority-issued permit. Demo certificates are explicitly marked non-official.
 - Live integration is not complete until the migration and functions are deployed, Netlify variables are set, the ME Pass wallet is connected, and a successful transaction is verified on the official ME Network explorer.
+
+## Certificate administration portal
+
+The management portal is built at `/admin.html` and uses Supabase Auth. It requires an Auth user that is explicitly listed in `public.causa_admins`; do not authorize users by `user_metadata` or a client-side PIN.
+
+1. In Supabase Dashboard → Authentication → Users, create the operator account (email/password). No Auth users are currently registered in this project.
+2. Copy that user's UUID and run this one-time SQL in SQL Editor:
+   ```sql
+   insert into public.causa_admins (user_id)
+   values ('PASTE_AUTH_USER_UUID_HERE')
+   on conflict (user_id) do nothing;
+   ```
+3. Ensure Netlify has `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and the confirmed `VITE_ME_EVM_CHAIN_ID`, then trigger a deploy.
+4. Open `/admin.html`, sign in, and use the portal to list, download (5-minute signed URL), upload, update, review history, or revoke certificates.
+
+The `manage-certificates` Edge Function is deployed with JWT verification enabled. It checks the user's Supabase Auth session and the `causa_admins` allowlist on every request. Its actions are `list`, `history`, `download`, `upload`, `update`, and `revoke`. Revoke is a soft-revoke; it does not erase the file or blockchain record. Upload/update requires a new successful issuer self-transfer transaction containing the exact SHA-256, so changing a certificate creates a new version and preserves the previous Storage object.
+
+Never add the Supabase service-role key, database password, ME Pass private key, or any admin secret to Netlify frontend variables or a `VITE_` variable. The public QR verifier remains read-only and separate from the admin portal.
