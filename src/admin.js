@@ -1,0 +1,73 @@
+import { supabase } from "./supabase.js";
+import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
+
+const $=id=>document.getElementById(id);
+let selectedFileText="";
+let selectedHash="";
+const setStatus=(message,type="")=>{$("status").textContent=message;$("status").className="status "+type;};
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+async function sha256(text){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))));}
+async function invoke(body){if(!supabase)throw new Error("Configura VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY en Netlify.");const {data,error}=await supabase.functions.invoke("manage-certificates",{body});if(error)throw new Error(error.message||"Error de comunicación con Supabase.");if(data?.error)throw new Error(data.error);return data;}
+function randomId(){return hex(crypto.getRandomValues(new Uint8Array(16)));}
+function addActionButton(parent,label,cls,handler){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls||"secondary";b.addEventListener("click",handler);parent.appendChild(b);return b;}
+async function refreshList(){
+ $("cert-list").replaceChildren();
+ try{
+  const data=await invoke({action:"list"});
+  for(const c of data.certificates||[]){
+   const tr=document.createElement("tr");
+   const id=document.createElement("td");id.textContent=c.certificate_id;id.className="mono";tr.appendChild(id);
+   const status=document.createElement("td");status.textContent=c.status;tr.appendChild(status);
+   const version=document.createElement("td");version.textContent=String(c.version||1);tr.appendChild(version);
+   const hash=document.createElement("td");hash.textContent=c.document_hash;hash.className="mono";tr.appendChild(hash);
+   const actions=document.createElement("td");
+   addActionButton(actions,"Descargar","secondary",async()=>{try{const d=await invoke({action:"download",certificateId:c.certificate_id});const a=document.createElement("a");a.href=d.downloadUrl;a.target="_blank";a.rel="noopener noreferrer";a.click();setStatus("Enlace de descarga válido por 5 minutos.","ok");}catch(e){setStatus(e.message,"error");}});
+   addActionButton(actions,"Historial","secondary",async()=>{try{const d=await invoke({action:"history",certificateId:c.certificate_id});setStatus(JSON.stringify(d.history,null,2),"");}catch(e){setStatus(e.message,"error");}});
+   if(c.status!=="revoked")addActionButton(actions,"Revocar","danger",async()=>{if(!confirm("¿Revocar este certificado? No se borrará: quedará archivado y el QR dejará de marcarlo como válido."))return;try{await invoke({action:"revoke",certificateId:c.certificate_id});setStatus("Certificado revocado y archivado.","ok");await refreshList();}catch(e){setStatus(e.message,"error");}});
+   tr.appendChild(actions);$("cert-list").appendChild(tr);
+  }
+  if(!(data.certificates||[]).length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="No hay certificados registrados.";tr.appendChild(td);$("cert-list").appendChild(tr);}
+ }catch(e){setStatus(e.message,"error");}
+}
+async function showPanel(){
+ $("login-card").classList.add("hidden");$("panel").classList.remove("hidden");
+ setStatus("Sesión iniciada. Comprobando permisos…");
+ await refreshList();
+}
+if(!supabase){$("status").textContent="Supabase no está configurado. Añade las variables VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY a Netlify y vuelve a desplegar.";}
+$("login-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!supabase){setStatus("Supabase no está configurado.","error");return;}
+ try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await showPanel();}
+ catch(err){setStatus(err.message||"No se pudo iniciar sesión. Verifica la cuenta de Supabase Auth.","error");}
+});
+$("logout").addEventListener("click",async()=>{await supabase?.auth.signOut();$("panel").classList.add("hidden");$("login-card").classList.remove("hidden");setStatus("Sesión cerrada.");});
+$("refresh").addEventListener("click",refreshList);
+$("generate-id").addEventListener("click",()=>{$("cert-id").value=randomId();});
+$("cert-file").addEventListener("change",async()=>{
+ const file=$("cert-file").files?.[0];selectedFileText="";selectedHash="";
+ if(!file){$("hash-preview").textContent="Selecciona un archivo para calcular la huella SHA-256.";return;}
+ if(file.size>500000){$("hash-preview").textContent="El archivo supera el límite de 500 KB.";return;}
+ try{selectedFileText=await file.text();const parsed=JSON.parse(selectedFileText);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("El JSON debe ser un objeto.");selectedHash=await sha256(selectedFileText);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. Se registrará una transacción en ME Network antes de guardar.";}
+ catch(err){selectedFileText="";selectedHash="";$("hash-preview").textContent="Archivo JSON inválido: "+err.message;}
+});
+$("upload-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const certificateId=$("cert-id").value.trim(),mode=$("mode").value;
+ if(!/^[A-Za-z0-9_-]{20,160}$/.test(certificateId)){setStatus("El ID debe tener entre 20 y 160 caracteres (letras, números, _ o -).","error");return;}
+ if(!selectedFileText||!selectedHash){setStatus("Selecciona un archivo JSON válido.","error");return;}
+ const button=$("save-certificate");button.disabled=true;
+ try{
+  setStatus("Conectando wallet ME Pass…");
+  const wallet=await connectMEWallet();
+  if(wallet.address.toLowerCase()===undefined)throw new Error("No se obtuvo la dirección de la wallet.");
+  setStatus("Confirma en ME Pass la transacción de 0.000001 ME a tu misma wallet. El gas se cobra aparte.");
+  const tx=await registerHashSelfTransfer(selectedHash);
+  setStatus("Transacción confirmada. Guardando el archivo privado y su historial…");
+  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePayload:selectedFileText,txHash:tx.hash,chainId:tx.chainId,issuerWallet:tx.address,status:$("cert-status").value});
+  setStatus("Certificado "+(mode==="update"?"actualizado":"subido")+" correctamente. Versión "+data.version+". TX: "+tx.hash,"ok");
+  $("cert-file").value="";selectedFileText="";selectedHash="";$("hash-preview").textContent="Selecciona el archivo para calcular la huella SHA-256.";
+  await refreshList();
+ }catch(err){setStatus(err.shortMessage||err.message||"No se pudo guardar el certificado.","error");}
+ finally{button.disabled=false;}
+});
+supabase?.auth.getSession().then(({data})=>{if(data?.session)showPanel().catch(e=>setStatus(e.message,"error"));});
