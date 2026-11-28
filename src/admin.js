@@ -59,7 +59,7 @@ $("upload-form").addEventListener("submit",async e=>{
  try{
   setStatus("Conectando wallet ME Pass…");
   const wallet=await connectMEWallet();
-  if(wallet.address.toLowerCase()===undefined)throw new Error("No se obtuvo la dirección de la wallet.");
+  if(!wallet?.address)throw new Error("No se obtuvo la dirección de la wallet.");
   setStatus("Confirma en ME Pass la transacción de 0.000001 ME a tu misma wallet. El gas se cobra aparte.");
   const tx=await registerHashSelfTransfer(selectedHash);
   setStatus("Transacción confirmada. Guardando el archivo privado y su historial…");
