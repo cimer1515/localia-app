@@ -11,6 +11,7 @@ const registryAbi = [
 
 const chainIdSetting = import.meta.env.VITE_ME_EVM_CHAIN_ID;
 const expectedChainId = chainIdSetting ? Number(chainIdSetting) : null;
+const expectedIssuer = import.meta.env.VITE_ME_ISSUER_WALLET || "";
 const registryAddress = import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS || "";
 
 let browserProvider;
@@ -18,7 +19,8 @@ let connectedAddress = "";
 
 export async function connectMEWallet() {
   if (!window.ethereum) throw new Error("No se detectó una wallet EVM. Instala o abre MetaMask/ME Pass compatible.");
-  if (!Number.isInteger(expectedChainId) || expectedChainId <= 0) throw new Error("Configura el chain ID oficial vigente de ME Network antes de conectar.");
+  if (!Number.isInteger(expectedChainId) || expectedChainId <= 0) throw new Error("Configura VITE_ME_EVM_CHAIN_ID con el Chain ID oficial de la red ME antes de conectar.");
+  if (!/^0x[a-fA-F0-9]{40}$/.test(expectedIssuer)) throw new Error("Configura VITE_ME_ISSUER_WALLET con la dirección pública emisora antes de iniciar la transacción.");
   browserProvider = new BrowserProvider(window.ethereum);
   const accounts = await browserProvider.send("eth_requestAccounts", []);
   if (!accounts?.length) throw new Error("No se autorizó ninguna cuenta.");
@@ -27,6 +29,7 @@ export async function connectMEWallet() {
     throw new Error(`La wallet está en chain ID ${network.chainId}. CAUSA espera ${expectedChainId}. Selecciona la red ME Network correcta.`);
   }
   connectedAddress = accounts[0];
+  if (connectedAddress.toLowerCase() !== expectedIssuer.toLowerCase()) throw new Error("La wallet conectada no coincide con la dirección emisora configurada para CAUSA.");
   return { address: connectedAddress, chainId: Number(network.chainId) };
 }
 
