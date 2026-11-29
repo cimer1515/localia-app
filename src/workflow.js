@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { connectMEWallet, registerHashSelfTransfer } from "./me-network.js";
+import { connectMEWallet, restoreMEWalletConnection, registerHashSelfTransfer } from "./me-network.js";
 import { persistCertificateToSupabase, createCertificateVerificationUrl } from "./supabase.js";
 import "./workflow.css";
 
@@ -448,6 +448,13 @@ function renderAll() {
 }
 export function mountWorkflow() {
   renderShell();
+  // Restore the ME Pass permission silently after app reload; never request accounts here.
+  restoreMEWalletConnection().then(wallet => {
+    if (wallet) {
+      const button = $("#register-me-chain");
+      if (button) button.textContent = "Wallet conectada · Registrar constancias demo en ME Network";
+    }
+  });
   const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   $("#vault-submit").textContent = stored ? "Desbloquear expediente cifrado" : "Crear bóveda cifrada";
   $("#vault-form").addEventListener("submit", async (event)=>{
