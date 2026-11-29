@@ -91,23 +91,61 @@ async function ensureMEChain(provider) {
   return current;
 }
 
-export async function connectMEWallet() {
-  const { provider, info } = await discoverWalletProvider();
-  const accounts = await provider.request({ method: "eth_requestAccounts" });
-  if (!accounts?.length || !/^0x[a-fA-F0-9]{40}$/.test(accounts[0])) throw new Error("ME Pass no autorizó una dirección EVM válida.");
-  const chainId = await ensureMEChain(provider);
-  const address = accounts[0];
-
+async function activateProvider(provider, info, address, switchNetwork = true) {
+  if (!/^0x[a-fA-F0-9]{40}$/.test(address || "")) throw new Error("ME Pass no autorizó una dirección EVM válida.");
+  const currentChainId = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
+  const chainId = switchNetwork ? await ensureMEChain(provider) : currentChainId;
   if (expectedIssuer && /^0x[a-fA-F0-9]{40}$/.test(expectedIssuer) && address.toLowerCase() !== expectedIssuer.toLowerCase()) {
     throw new Error("La cuenta de ME Pass no coincide con la wallet emisora autorizada para CAUSA.");
   }
-
   walletProvider = provider;
   browserProvider = new BrowserProvider(provider);
   connectedAddress = address;
   connectedChainId = chainId;
   connectedProviderName = String(info.name || "ME Pass");
+  provider.on?.("accountsChanged", accounts => {
+    const next = accounts?.[0] || "";
+    if (!/^0x[a-fA-F0-9]{40}$/.test(next)) disconnectMEWallet();
+    else {
+      connectedAddress = next;
+      browserProvider = new BrowserProvider(provider);
+    }
+  });
+  provider.on?.("chainChanged", chainHex => {
+    connectedChainId = Number.parseInt(chainHex, 16);
+    browserProvider = new BrowserProvider(provider);
+  });
   return { address, chainId, providerName: connectedProviderName };
+}
+
+/** Reacquires a previously authorized wallet without showing a permission prompt. */
+export async function restoreMEWalletConnection() {
+  try {
+    const { provider, info } = await discoverWalletProvider();
+    const accounts = await provider.request({ method: "eth_accounts" });
+    if (!accounts?.length) return null;
+    const currentChainId = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
+    if (currentChainId !== expectedChainId) return null;
+    return await activateProvider(provider, info, accounts[0], false);
+  } catch {
+    return null;
+  }
+}
+
+export async function connectMEWallet() {
+  if (walletProvider && connectedAddress) {
+    const existing = await walletProvider.request({ method: "eth_accounts" });
+    if (existing?.[0] && existing[0].toLowerCase() === connectedAddress.toLowerCase()) {
+      const chainId = await ensureMEChain(walletProvider);
+      connectedChainId = chainId;
+      return { address: connectedAddress, chainId, providerName: connectedProviderName };
+    }
+  }
+  const { provider, info } = await discoverWalletProvider();
+  let accounts = await provider.request({ method: "eth_accounts" });
+  if (!accounts?.length) accounts = await provider.request({ method: "eth_requestAccounts" });
+  if (!accounts?.length) throw new Error("ME Pass no autorizó una dirección EVM válida.");
+  return await activateProvider(provider, info, accounts[0], true);
 }
 
 export function getConnectedAddress() { return connectedAddress; }
