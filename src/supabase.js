@@ -13,6 +13,17 @@ export function isSupabaseConfigured() {
   return Boolean(supabase);
 }
 
+/** Read-only server-side check of Causa's dedicated issuer wallet. */
+export async function getCausaWalletStatus() {
+  const response = await fetch(`${supabaseUrl}/functions/v1/causa-wallet-status`, {
+    method: "GET",
+    headers: { "Accept": "application/json" }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "No se pudo consultar la wallet emisora de Causa.");
+  return result;
+}
+
 /**
  * The Edge Function validates the ME Network transaction before storing the
  * certificate snapshot in a private Supabase Storage bucket.
