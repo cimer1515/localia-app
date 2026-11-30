@@ -19,7 +19,7 @@ const network = {
   chainId: "0x190",
   chainName: "Meta Earth Testnet (EVM)",
   nativeCurrency: { name: "MEC", symbol: "MEC", decimals: 18 },
-  rpcUrls: [import.meta.env.VITE_ME_EVM_RPC_URL || "http://118.175.0.249:8545"],
+  rpcUrls: [import.meta.env.VITE_ME_EVM_RPC_URL || "https://beta-hub-8545.explorer-testnet.me"],
   blockExplorerUrls: ["https://www.explorer-testnet.me/"]
 };
 
