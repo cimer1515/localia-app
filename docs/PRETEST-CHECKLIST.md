@@ -35,16 +35,16 @@ Supabase Edge Function secrets must include:
 - `ME_EVM_RPC_URL` — the RPC above
 - `ME_EVM_CHAIN_ID` — `400`
 - `ME_TX_VALUE_WEI` — `1000000000000` for 0.000001 native ME when EVM uses 18-decimal wei
-- `ME_CAUSA_REGISTRY_ADDRESS` — actual deployed registry contract address
+- `ME_CAUSA_REGISTRY_ADDRESS` — optional override; the admin deployment action saves the registry address in `public.causa_network_config` automatically
 
 Never place the private key in GitHub, Netlify, a `VITE_*` variable, or the frontend. Keep the server wallet funded only with limited test MEC.
 
 ## Still required before end-to-end test
-1. Deploy `CausaCredentialRegistry.sol` to ME Hub Testnet using the CAUSA wallet or a deployer that can authorize CAUSA.
-2. Save the actual contract address as `ME_CAUSA_REGISTRY_ADDRESS` in Supabase Secrets.
-3. Open the deployed `causa-wallet-status` endpoint and confirm `ready: true` and issuer authorization.
-4. Sign in as the authorized admin, complete a demo application, approve it in the demo reviewer, and issue one certificate.
+1. Complete the one-time Supabase admin setup above.
+2. Open `/admin.html`, sign in, and click **Desplegar contrato CAUSA**. The deployed contract address and deployment transaction are saved automatically in `public.causa_network_config`; the contract constructor authorizes the CAUSA signer.
+3. Open the `causa-wallet-status` endpoint and confirm `ready: true` and issuer authorization.
+4. Complete a demo application, approve it in the demo reviewer, and issue one certificate. The backend performs both transactions and stores the PDF and proof.
 5. Verify the QR by checking that the PDF hash, transaction receipt, and registry state match.
 
 ## Not yet verified
-No contract address has been obtained yet; no certificate transaction has been sent by this new server-side flow; no Netlify production deployment has been made from this branch.
+No contract has been deployed yet; no certificate transaction has been sent by this new server-side flow; no Netlify production deployment has been made from this branch.
