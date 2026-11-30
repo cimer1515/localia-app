@@ -1,0 +1,36 @@
+name: Build CAUSA registry bytecode
+on:
+  push:
+    branches: [causa-pretest]
+    paths:
+      - "contracts/CausaCredentialRegistry.sol"
+      - "scripts/compile-contract.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/registry-artifact.yml"
+permissions:
+  contents: write
+jobs:
+  compile-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: causa-pretest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run compile:contract
+      - name: Export deployable artifact for Supabase Edge Function
+        run: |
+          mkdir -p supabase/functions/causa-deploy-registry
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('artifacts/CausaCredentialRegistry.json','utf8')); fs.writeFileSync('supabase/functions/causa-deploy-registry/registry-artifact.json', JSON.stringify({abi:a.abi,bytecode:a.bytecode}, null, 2));"
+      - name: Commit compiled artifact
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/functions/causa-deploy-registry/registry-artifact.json
+          if git diff --cached --quiet; then echo "Artifact unchanged"; exit 0; fi
+          git commit -m "Build CAUSA registry deployment artifact"
+          git push origin causa-pretest
