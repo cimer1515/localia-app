@@ -1,5 +1,9 @@
 name: Build CAUSA
 
+concurrency:
+  group: causa-pretest-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -36,7 +40,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add supabase/functions/causa-deploy-registry/registry-artifact.json
-          if git diff --cached --quiet; then echo "Artifact unchanged"; else git commit -m "Build CAUSA registry deployment artifact" && git push origin causa-pretest; fi
+          if git diff --cached --quiet; then echo "Artifact unchanged"; else git commit -m "Build CAUSA registry deployment artifact"; fi
+          git fetch origin causa-pretest
+          git rebase origin/causa-pretest
+          git push origin HEAD:causa-pretest
       - name: Run unit tests
         run: npm test
       - name: Build Vite app
