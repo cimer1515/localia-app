@@ -105,3 +105,8 @@ Build Netlify:
 ## Estado
 
 Prototipo de hackathon. Los requisitos son orientativos y deben contrastarse con las fuentes oficiales de cada municipio y organismo. No sustituye planos técnicos, inspecciones, asesoría profesional ni aprobación de autoridad competente.
+
+
+## Pretest deployment trigger
+
+Branch preview requested for `causa-pretest`. This documentation-only commit triggers the Netlify branch build; it does not change production or application behavior.
