@@ -1,5 +1,8 @@
 name: Build CAUSA
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
@@ -26,6 +29,14 @@ jobs:
         run: npm install
       - name: Compile CAUSA Solidity registry
         run: npm run compile:contract
+      - name: Export registry bytecode for server-side deployment
+        run: |
+          mkdir -p supabase/functions/causa-deploy-registry
+          node -e "const fs=require('fs'); const a=JSON.parse(fs.readFileSync('artifacts/CausaCredentialRegistry.json','utf8')); fs.writeFileSync('supabase/functions/causa-deploy-registry/registry-artifact.json', JSON.stringify({abi:a.abi,bytecode:a.bytecode}, null, 2));"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/functions/causa-deploy-registry/registry-artifact.json
+          if git diff --cached --quiet; then echo "Artifact unchanged"; else git commit -m "Build CAUSA registry deployment artifact" && git push origin causa-pretest; fi
       - name: Run unit tests
         run: npm test
       - name: Build Vite app
