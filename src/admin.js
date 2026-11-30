@@ -36,9 +36,15 @@ async function showPanel(){
 }
 if(!supabase){$("status").textContent="Supabase no está configurado. Añade las variables VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY a Netlify y vuelve a desplegar.";}
 $("login-form").addEventListener("submit",async e=>{
- e.preventDefault();if(!supabase){setStatus("Supabase no está configurado.","error");return;}
- try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await showPanel();}
- catch(err){setStatus(err.message||"No se pudo iniciar sesión. Verifica la cuenta de Supabase Auth.","error");}
+ e.preventDefault();
+ const button=$("login-form").querySelector('button[type="submit"]');
+ const loginStatus=$("login-status");
+ const loginMessage=(message,type="")=>{loginStatus.textContent=message;loginStatus.className="status "+type;};
+ if(!supabase){loginMessage("Supabase no está configurado.","error");return;}
+ button.disabled=true;loginMessage("Validando acceso…");
+ try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;loginMessage("Acceso confirmado. Cargando panel…","ok");await showPanel();}
+ catch(err){loginMessage(err.message||"No se pudo iniciar sesión. Verifica la cuenta de Supabase Auth.","error");}
+ finally{button.disabled=false;}
 });
 $("logout").addEventListener("click",async()=>{await supabase?.auth.signOut();$("panel").classList.add("hidden");$("login-card").classList.remove("hidden");setStatus("Sesión cerrada.");});
 $("refresh").addEventListener("click",refreshList);
