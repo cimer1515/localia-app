@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { JsonRpcProvider, Wallet, Contract, formatEther } from "npm:ethers@6.17.0";
 
 const headers = {
@@ -19,17 +20,24 @@ Deno.serve(async (req: Request) => {
   const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
   const rpcUrl = Deno.env.get("ME_EVM_RPC_URL") || "";
   const expectedChainId = Number(Deno.env.get("ME_EVM_CHAIN_ID") || "400");
-  const registryAddress = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
+  const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const txValueWei = Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000";
   const missingSecrets = [
     !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
     !rpcUrl && "ME_EVM_RPC_URL",
-    !registryAddress && "ME_CAUSA_REGISTRY_ADDRESS"
+    !supabaseUrl && "SUPABASE_URL",
+    !serviceKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
 
   if (missingSecrets.length) return new Response(JSON.stringify({ ready: false, missingSecrets }), { headers });
 
   try {
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: config } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
+    const registryAddress = registrySecret || config?.value || "";
+    if (!registryAddress) return new Response(JSON.stringify({ ready: false, missingSecrets: ["ME_CAUSA_REGISTRY_ADDRESS (deploy registry first)"] }), { headers });
     const provider = new JsonRpcProvider(rpcUrl, expectedChainId);
     const wallet = new Wallet(privateKey, provider);
     const network = await provider.getNetwork();
