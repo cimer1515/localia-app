@@ -69,4 +69,15 @@ $("upload-form").addEventListener("submit",async e=>{
  }catch(err){setStatus(err.message||"No se pudo emitir el certificado.","error");}
  finally{button.disabled=false;}
 });
+$("deploy-registry").addEventListener("click",async()=>{
+ const button=$("deploy-registry");button.disabled=true;
+ try{
+  setStatus("Desplegando contrato desde la Wallet segura CAUSA en ME Hub Testnet. Espera la confirmación del servidor…");
+  const {data,error}=await supabase.functions.invoke("causa-deploy-registry",{body:{}});
+  if(error)throw new Error(error.message||"No se pudo llamar al despliegue.");
+  if(!data?.deployed)throw new Error(data?.error||"El despliegue no fue confirmado.");
+  setStatus("Contrato CAUSA desplegado y dirección guardada en Supabase.\\nDirección: "+data.registryAddress+"\\nTX: "+(data.deploymentTx||"ya desplegado")+"\\nWallet: "+data.walletAddress+"\\nEmisor autorizado: "+data.issuerAuthorized,"ok");
+ }catch(err){setStatus(err.message||"No se pudo desplegar el contrato.","error");}
+ finally{button.disabled=false;}
+});
 supabase?.auth.getSession().then(({data})=>{if(data?.session)showPanel().catch(e=>setStatus(e.message,"error"));});
