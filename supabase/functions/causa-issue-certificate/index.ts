@@ -45,13 +45,17 @@ Deno.serve(async (req) => {
     const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY");
     const rpcUrl = Deno.env.get("ME_EVM_RPC_URL");
     const chainId = Number(Deno.env.get("ME_EVM_CHAIN_ID") || "400");
-    const registryAddress = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS");
+    const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
     const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
-    if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl || !registryAddress) {
-      return reply({ error: "Server wallet/network/registry secrets are incomplete." }, 503);
+    if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
+      return reply({ error: "Server wallet/network secrets are incomplete." }, 503);
     }
 
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: registryConfig, error: registryConfigError } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
+    if (registryConfigError) throw new Error("Could not read CAUSA network configuration.");
+    const registryAddress = registrySecret || registryConfig?.value;
+    if (!registryAddress) return reply({ error: "CAUSA registry has not been deployed. Use the admin deployment action first." }, 503);
     const { data: userData, error: userError } = await db.auth.getUser(jwt);
     const user = userData?.user;
     if (userError || !user) return reply({ error: "Session invalid or expired." }, 401);
