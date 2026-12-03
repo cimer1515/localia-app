@@ -395,7 +395,7 @@ async function buildCertificatePdf(summary) {
   let y=565;
   for (const [label,value] of rows) {
     page.drawText(label.toUpperCase(), {x:58,y,size:8,font:bold,color:rgb(0.38,0.45,0.53)});
-    const clean=String(value||"").replace(/[\\r\\n]+/g," ").slice(0,105);
+    const clean=String(value||"").replace(/[\r\n]+/g," ").slice(0,105);
     page.drawText(clean, {x:58,y:y-20,size:11,font:regular,color:rgb(0.12,0.17,0.23),maxWidth:490});
     y-=58;
   }
