@@ -48,18 +48,11 @@ async function verify() {
   proof.innerHTML = "<h2>Prueba de integridad del PDF</h2>";
   const proofDl = document.createElement("dl");
   addField(proofDl, "SHA-256", data.documentHash);
-  addField(proofDl, "TxHash · transferencia mínima", data.txHash);
-  addField(proofDl, "TxHash · contrato CAUSA", data.contractTxHash);
-  addField(proofDl, "Credential ID on-chain", data.credentialId);
-  addField(proofDl, "Contrato CAUSA", data.registryAddress);
-  addField(proofDl, "Chain ID", data.chainId);
-  addField(proofDl, "Wallet emisora", data.issuerWallet);
-  addField(proofDl, "Archivo coincide", data.checks?.storedFileHashMatches ? "Sí" : "No");
-  addField(proofDl, "Transferencia coincide", data.checks?.selfTransferMatches ? "Sí" : "No");
-  addField(proofDl, "Llamada al contrato coincide", data.checks?.contractTransactionMatches ? "Sí" : "No");
-  addField(proofDl, "Estado del contrato coincide", data.checks?.registryStateMatches ? "Sí" : "No");
-  addField(proofDl, "Archivo", data.fileMimeType || "—");
+  addField(proofDl, "Archivo coincide con el hash", data.checks?.storedFileHashMatches ? "Sí" : "No");
+  addField(proofDl, "PDF válido", data.checks?.validPdf ? "Sí" : "No");
   addField(proofDl, "Estado de revocación", data.checks?.notRevoked ? "No revocado" : "Revocado");
+  addField(proofDl, "Modo", "SHA-256 · sin blockchain durante la prueba");
+  addField(proofDl, "Archivo", data.fileMimeType || "—");
   proof.append(proofDl);
   if (data.downloadUrl) {
     $("download").href = data.downloadUrl;
