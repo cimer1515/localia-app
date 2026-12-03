@@ -25,8 +25,8 @@ export async function getCausaWalletStatus() {
 }
 
 /**
- * The Edge Function validates the ME Network transaction before storing the
- * certificate snapshot in a private Supabase Storage bucket.
+ * Stores a demo certificate PDF and its SHA-256 in private Supabase Storage.
+ * Blockchain fields are intentionally omitted while certificate testing is in hash-only mode.
  */
 export async function persistCertificateToSupabase(record) {
   if (!supabase) {
@@ -36,14 +36,8 @@ export async function persistCertificateToSupabase(record) {
     body: {
       certificateId: record.certificateId,
       documentHash: record.documentHash,
-      certificatePdfBase64: record.certificatePdfBase64 ?? record.pdfBase64,
-      certificateData: record.certificateData,
-      txHash: record.txHash ?? record.meTxHash,
-      contractTxHash: record.contractTxHash,
-      credentialId: record.credentialId,
-      registryAddress: record.registryAddress,
-      chainId: record.chainId ?? record.meChainId,
-      issuerWallet: record.issuerWallet ?? record.meIssuer
+      certificatePdfBase64: record.pdfBase64,
+      certificateData: record.certificateData
     }
   });
   if (error) throw new Error(error.message || "No se pudo guardar el certificado en Supabase.");
