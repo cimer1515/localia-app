@@ -19,12 +19,12 @@ async function verify() {
   if (!data?.verified) {
     $("verify-title").textContent = "No se pudo verificar";
     $("verify-title").className = "status-bad";
-    $("verify-message").textContent = data?.error || "El documento o la transacción no coinciden con el registro.";
+    $("verify-message").textContent = data?.error || "El PDF no coincide con la huella SHA-256 registrada.";
     return;
   }
   $("verify-title").textContent = data.demoOnly ? "Certificado de demostración verificado" : "Certificado verificado";
   $("verify-title").className = "status-ok";
-  $("verify-message").textContent = data.demoOnly ? "La huella SHA-256 del PDF coincide con el archivo privado de Supabase; también se verificaron la transferencia mínima, la llamada al contrato CAUSA y el estado de la credencial en ME Network. Este certificado es de demostración, no oficial." : "La huella del documento coincide con el archivo almacenado y con los datos de la transacción consultada en ME Network.";
+  $("verify-message").textContent = "La huella SHA-256 calculada desde el PDF almacenado coincide con la huella registrada. Este certificado es de demostración, no oficial; la verificación blockchain está temporalmente desactivada.";
   const cert = data.certificate || {};
   const section = $("certificate");
   section.hidden = false;
@@ -45,7 +45,7 @@ async function verify() {
 
   const proof = $("proof");
   proof.hidden = false;
-  proof.innerHTML = "<h2>Prueba en ME Network</h2>";
+  proof.innerHTML = "<h2>Prueba de integridad del PDF</h2>";
   const proofDl = document.createElement("dl");
   addField(proofDl, "SHA-256", data.documentHash);
   addField(proofDl, "TxHash · transferencia mínima", data.txHash);
