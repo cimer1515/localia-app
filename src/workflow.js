@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
-import { connectMEWallet, restoreMEWalletConnection, registerHashSelfTransfer } from "./me-network.js";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { hashDocument } from "./document-hash.js";
 import { persistCertificateToSupabase, createCertificateVerificationUrl } from "./supabase.js";
 import "./workflow.css";
 
@@ -370,19 +371,64 @@ function renderReviewer() {
     });
   }
 }
+async function buildCertificatePdf(summary) {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  page.drawRectangle({x:28,y:28,width:556,height:736,borderColor:rgb(0.12,0.25,0.38),borderWidth:2});
+  page.drawRectangle({x:40,y:704,width:532,height:56,color:rgb(0.94,0.96,0.98)});
+  page.drawText("CAUSA", {x:58,y:735,size:22,font:bold,color:rgb(0.12,0.25,0.38)});
+  page.drawText("CONSTANCIA DE DEMOSTRACION", {x:58,y:716,size:10,font:bold,color:rgb(0.30,0.38,0.47)});
+  page.drawText("DEMO - NO OFICIAL", {x:390,y:735,size:12,font:bold,color:rgb(0.70,0.18,0.18)});
+  page.drawText(summary.certificateType, {x:58,y:660,size:17,font:bold,color:rgb(0.12,0.20,0.29),maxWidth:490});
+  page.drawText("Este documento es una constancia de prueba. No es un permiso ni una autorizacion oficial.", {x:58,y:625,size:10,font:regular,maxWidth:490,color:rgb(0.28,0.33,0.39)});
+  const rows = [
+    ["Establecimiento", summary.businessName],
+    ["Actividad", summary.activity],
+    ["Ciudad", summary.city],
+    ["Entidad emisora de demostracion", summary.issuer],
+    ["Identificador", summary.certificateId],
+    ["Fecha de aprobacion", new Date(summary.approvedAt).toLocaleString("es-EC")],
+    ["Alcance", summary.scope]
+  ];
+  let y=565;
+  for (const [label,value] of rows) {
+    page.drawText(label.toUpperCase(), {x:58,y,size:8,font:bold,color:rgb(0.38,0.45,0.53)});
+    const clean=String(value||"").replace(/[\r\n]+/g," ").slice(0,105);
+    page.drawText(clean, {x:58,y:y-20,size:11,font:regular,color:rgb(0.12,0.17,0.23),maxWidth:490});
+    y-=58;
+  }
+  page.drawLine({start:{x:58,y:105},end:{x:554,y:105},thickness:1,color:rgb(0.82,0.86,0.90)});
+  page.drawText("Huella SHA-256 calculada sobre los bytes exactos de este PDF.", {x:58,y:82,size:9,font:regular,color:rgb(0.30,0.38,0.47)});
+  return new Uint8Array(await pdf.save());
+}
+async function persistDemoCertificates(list) {
+  for (const cert of list) {
+    if (cert.supabaseStored) continue;
+    if (!cert.pdfBase64 || !cert.documentHash) throw new Error("El PDF o su huella SHA-256 no están disponibles.");
+    const result = await persistCertificateToSupabase(cert);
+    cert.supabaseStored = true;
+    cert.storagePath = result.storagePath;
+    cert.verificationUrl = createCertificateVerificationUrl(cert.certificateId);
+    cert.storageError = null;
+    await saveEncryptedCase();
+  }
+}
 async function issueDemoCertificate() {
   if(caseData.status!=="approved")return;
   const certificates=[];
   for(const type of DEMO_CERTIFICATE_TYPES){
     const certificateId="CAUSA-DEMO-"+type.key.toUpperCase()+"-"+randomHex(16).toUpperCase();
     const summary={certificateId,certificateType:type.title,scope:type.scope,businessName:caseData.form.businessName,activity:caseData.form.activity,city:caseData.form.city,issuer:DEMO_ISSUER,approvedAt:caseData.approvedAt,status:"DEMO - NOT OFFICIAL"};
-    const certificatePayload=JSON.stringify(summary);
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(certificatePayload));
-    const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-    certificates.push({...summary,documentHash:hash,certificatePayload});
+    const pdfBytes=await buildCertificatePdf(summary);
+    const documentHash=(await hashDocument(new Blob([pdfBytes],{type:"application/pdf"}))).replace(/^0x/,"").toLowerCase();
+    certificates.push({...summary,documentHash,pdfBase64:toBase64(pdfBytes),certificateData:{...summary,approvalMode:"demo",status:"DEMO_APPROVED",verificationMode:"sha256-only"}});
   }
   caseData.certificates=certificates;caseData.certificate=certificates[0];caseData.status="issued";
   await saveEncryptedCase();
+  try { await persistDemoCertificates(certificates); }
+  catch(error) { caseData.certificateStorageError=error?.message||String(error); await saveEncryptedCase(); }
 }
 async function renderCertificate() {
   const panel=$("#certificate-panel");
@@ -391,49 +437,32 @@ async function renderCertificate() {
   panel.classList.remove("hidden");
   let html="";
   for(const c of list){
-    const qrPayload=c.meTxHash && c.supabaseStored
-      ? createCertificateVerificationUrl(c.certificateId)
-      : "CAUSA-DEMO-CERT|ID:"+c.certificateId+"|HASH:"+c.documentHash+"|STATUS:NOT-ON-CHAIN|DEMO-NOT-OFFICIAL";
+    const qrPayload=c.supabaseStored ? createCertificateVerificationUrl(c.certificateId) : "CAUSA-DEMO-CERT|ID:"+c.certificateId+"|HASH:"+c.documentHash+"|STATUS:PENDING-STORAGE|DEMO-NOT-OFFICIAL";
     let qr="";try{qr=await QRCode.toDataURL(qrPayload,{width:180,margin:1,errorCorrectionLevel:"M"});}catch{}
-    const chainStatus=c.meTxHash
-      ? '<small class="chain-status">Transacción registrada en ME Network</small><small>Tx: <code>'+escapeHtml(c.meTxHash)+'</code></small>'+(c.supabaseStored?'<small>Certificado guardado · QR de verificación activo</small>':'<small class="chain-status pending">Falta guardar el certificado en Supabase</small>')
-      : '<small class="chain-status pending">Aún no registrado en blockchain</small>';
-    html+='<div class="demo-certificate"><div class="cert-top">CAUSA <span>CONSTANCIA DE DEMOSTRACIÓN</span></div><div class="cert-stamp">DEMO<br>NO OFICIAL</div><h3>'+escapeHtml(c.certificateType||"Constancia de flujo de aprobación")+'</h3><p>Este documento demuestra que la entidad de prueba revisó el expediente. <b>No es permiso de funcionamiento ni certificado emitido por autoridad pública.</b></p><div class="cert-data"><div><small>Establecimiento</small><b>'+escapeHtml(c.businessName)+'</b></div><div><small>Actividad</small><b>'+escapeHtml(c.activity)+'</b></div><div><small>Ciudad</small><b>'+escapeHtml(c.city)+'</b></div><div><small>Entidad demo</small><b>'+escapeHtml(c.issuer)+'</b></div><div><small>ID</small><b>'+escapeHtml(c.certificateId)+'</b></div><div><small>Fecha de aprobación</small><b>'+new Date(c.approvedAt).toLocaleString("es-EC")+'</b></div></div><div class="cert-bottom">'+(qr?'<img src="'+qr+'" alt="QR de certificado demo">':"")+'<div><small>Huella SHA-256</small><code>'+c.documentHash+'</code>'+chainStatus+'<small>El registro blockchain contiene solo ID opaco y hash; no datos personales.</small></div></div></div>';
+    const storageStatus=c.supabaseStored
+      ? '<small class="chain-status">PDF guardado en Supabase · Verificación SHA-256 activa</small><small>QR de verificación disponible</small>'
+      : '<small class="chain-status pending">Pendiente de guardar el PDF en Supabase</small>';
+    html+='<div class="demo-certificate"><div class="cert-top">CAUSA <span>CONSTANCIA DE DEMOSTRACIÓN</span></div><div class="cert-stamp">DEMO<br>NO OFICIAL</div><h3>'+escapeHtml(c.certificateType||"Constancia de flujo de aprobación")+'</h3><p>Este documento demuestra que la entidad de prueba revisó el expediente. <b>No es permiso de funcionamiento ni certificado emitido por autoridad pública.</b></p><div class="cert-data"><div><small>Establecimiento</small><b>'+escapeHtml(c.businessName)+'</b></div><div><small>Actividad</small><b>'+escapeHtml(c.activity)+'</b></div><div><small>Ciudad</small><b>'+escapeHtml(c.city)+'</b></div><div><small>Entidad demo</small><b>'+escapeHtml(c.issuer)+'</b></div><div><small>ID</small><b>'+escapeHtml(c.certificateId)+'</b></div><div><small>Fecha de aprobación</small><b>'+new Date(c.approvedAt).toLocaleString("es-EC")+'</b></div></div><div class="cert-bottom">'+(qr?'<img src="'+qr+'" alt="QR de certificado demo">':"")+'<div><small>Huella SHA-256 del PDF</small><code>'+c.documentHash+'</code>'+storageStatus+'<small>Modo de prueba: verificación del archivo, sin transacción blockchain.</small></div></div></div>';
   }
-  const registered=list.filter(c=>c.meTxHash).length;
-  const pending=list.filter(c=>!c.meTxHash||!c.supabaseStored).length;
-  const chainButton=pending
-    ? '<button class="primary-btn" id="register-me-chain">Conectar wallet y registrar constancias demo en ME Network</button>'
-    : '<p class="chain-status">Todas las constancias demo tienen registro en ME Network.</p>';
-  $("#certificate-output").innerHTML=html+chainButton+'<button class="secondary-btn" id="print-cert">Imprimir / guardar todos los certificados PDF</button><button class="secondary-btn" id="download-cert">Descargar paquete JSON</button><p class="result-disclaimer">La aprobación es simulada. El registro on-chain acredita la huella y la transacción, no convierte el documento en permiso oficial.</p>';
+  const pending=list.some(c=>!c.supabaseStored);
+  const storageButton=pending
+    ? '<button class="primary-btn" id="save-certificates">Guardar certificados y activar QR de verificación</button>'
+    : '<p class="chain-status">Todos los PDF están guardados y tienen hash SHA-256 verificado.</p>';
+  $("#certificate-output").innerHTML=html+storageButton+'<button class="secondary-btn" id="print-cert">Imprimir / guardar certificados</button><button class="secondary-btn" id="download-cert">Descargar paquete JSON</button><p class="result-disclaimer">La aprobación es simulada. Esta prueba verifica la integridad del PDF mediante SHA-256; el registro blockchain está temporalmente desactivado.</p>';
   $("#print-cert").addEventListener("click",()=>window.print());
   $("#download-cert").addEventListener("click",()=>{
     const blob=new Blob([JSON.stringify(list,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CAUSA-certificados-demo.json";a.click();URL.revokeObjectURL(url);
   });
   if(pending){
-    $("#register-me-chain").addEventListener("click",async()=>{
-      const button=$("#register-me-chain");button.disabled=true;button.textContent="Conectando wallet...";
+    $("#save-certificates").addEventListener("click",async()=>{
+      const button=$("#save-certificates");button.disabled=true;button.textContent="Guardando PDF y huellas SHA-256...";
       try{
-        const wallet=await connectMEWallet();
-        for(const cert of list){
-          if(!cert.meTxHash){
-            button.textContent="Registra "+cert.certificateType+" en ME Network...";
-            const receipt=await registerHashSelfTransfer(cert.documentHash);
-            cert.meTxHash=receipt.hash;cert.meChainId=receipt.chainId;cert.meIssuer=receipt.address;
-            await saveEncryptedCase();
-          }
-          if(!cert.supabaseStored){
-            button.textContent="Guardando certificado y datos de verificación...";
-            await persistCertificateToSupabase(cert);
-            cert.supabaseStored=true;
-            await saveEncryptedCase();
-          }
-        }
-        $("#vault-note").textContent="Constancias demo registradas en ME Network y guardadas en Supabase. Escanea el QR para verificar ambas partes.";
+        await persistDemoCertificates(list);
+        $("#vault-note").textContent="Certificados guardados en Supabase. El QR permite verificar el PDF y su SHA-256.";
         await renderCertificate();
       }catch(error){
-        $("#vault-note").textContent="No se pudo registrar en ME Network: "+(error?.shortMessage||error?.message||String(error));
-        button.disabled=false;button.textContent="Reintentar registro en ME Network";
+        $("#vault-note").textContent="No se pudo guardar en Supabase: "+(error?.message||String(error));
+        button.disabled=false;button.textContent="Reintentar guardado en Supabase";
       }
     });
   }
@@ -448,13 +477,6 @@ function renderAll() {
 }
 export function mountWorkflow() {
   renderShell();
-  // Restore the ME Pass permission silently after app reload; never request accounts here.
-  restoreMEWalletConnection().then(wallet => {
-    if (wallet) {
-      const button = $("#register-me-chain");
-      if (button) button.textContent = "Wallet conectada · Registrar constancias demo en ME Network";
-    }
-  });
   const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   $("#vault-submit").textContent = stored ? "Desbloquear expediente cifrado" : "Crear bóveda cifrada";
   $("#vault-form").addEventListener("submit", async (event)=>{
