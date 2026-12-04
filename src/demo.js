@@ -24,7 +24,7 @@ function validDocs(){return !!(state.docs.ownerId.trim()&&state.docs.addressProo
 function canSubmit(){return validBusiness()&&validDocs();}
 function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
-<header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><span class="demo-chip">UNA SOLA PANTALLA</span></header>
+<header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><nav class="demo-nav-links"><a href="#business-panel">Expediente</a><a href="#certificates-panel">Certificados y PDF</a></nav><span class="demo-chip">UNA SOLA PANTALLA</span></header>
 <section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
 <div class="demo-alert"><b>Demostración CAUSA:</b> utiliza datos ficticios. Tras la aprobación de prueba, CAUSA genera el PDF, calcula SHA-256 y guarda el archivo en Supabase. La descarga del PDF queda disponible al finalizar el guardado. No constituye un documento oficial.</div>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
@@ -53,10 +53,10 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás guardar el PDF en Supabase, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
 <section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
 <section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
-<section class="demo-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados aprobados</h2><p>Después de aprobar, emite cada certificado. CAUSA guardará el PDF en Supabase y habilitará su descarga y QR de verificación.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Aún no hay certificados aprobados.</p></div></section>
+<section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y descarga de PDF</h2><p>Cuando la entidad demo apruebe el expediente, podrás guardar cada PDF en Supabase y descargarlo desde esta misma sección.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
 </form>
 <footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 en modo de prueba · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
-bind();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
+bind();drawGrid();updatePreview();renderStatus();renderReviewer();renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
 function bind(){
@@ -174,6 +174,11 @@ async function savePendingIssue(id){
  setNotice("Confirmado: PDF y SHA-256 guardados en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
 }
 
+function downloadPdfBase64(pdfBase64,certificateId){
+ const binary=atob(pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="CAUSA-"+certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
 async function downloadIssuedCertificate(issued,button){
  const original=button.textContent;button.disabled=true;button.textContent="Preparando PDF…";
  try{
@@ -203,17 +208,17 @@ async function issueDemoCertificate(type,id){
    state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData};save();
   }
   setCardStatus("Subiendo PDF y SHA-256 a Supabase…");await savePendingIssue(id);await renderApproved();
- }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;}
+ }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;await renderApproved();}
 }
 async function renderApproved(){
- const target=$("#approved-certs");if(!target)return;target.replaceChildren();
+ const target=$("#approved-certs");if(!target)return;target.replaceChildren();if(state.stage!=="approved"){target.innerHTML='<p class="cert-placeholder">El expediente aún no está aprobado por la entidad demo. Cuando se apruebe, aquí aparecerán los botones para enviar y guardar en Supabase y para descargar cada PDF.</p>';return;}
  for(const t of certTypes){
   const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
   const title=t.title.replace("Formato demo · ","Constancia demo · ");
   const qrPreview=issued?await QRCode.toDataURL(createCertificateVerificationUrl(issued.certificateId),{width:180,margin:1}):"";
-  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"Emisión pendiente. Reintenta para continuar.":"Listo para generar PDF, guardar en Supabase y habilitar descarga + QR.")+'</p><div class="cert-actions">'+(issued?'<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button type="button" class="demo-btn primary" data-issue>'+(pending?"Reintentar emisión":"Guardar PDF en Supabase y habilitar descarga")+'</button>')+'</div>';
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"PDF generado y pendiente de guardar. Puedes descargarlo ahora o reintentar el envío.":"Listo para generar PDF, guardar en Supabase y habilitar descarga + QR.")+'</p><div class="cert-actions">'+(issued?'<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button type="button" class="demo-btn primary" data-issue>'+(pending?"Reintentar envío y guardar en Supabase":"Generar, enviar y guardar en Supabase")+'</button>'+(pending?'<button type="button" class="demo-btn" data-download-pending>Descargar PDF</button>':'') )+'</div>';
   target.appendChild(card);
-  if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));}
+  if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));const downloadPending=card.querySelector("[data-download-pending]");if(downloadPending)downloadPending.addEventListener("click",()=>{downloadPdfBase64(pending.pdfBase64,pending.certificateId);setNotice("Descarga del PDF pendiente iniciada desde esta aplicación.");});}
   else card.querySelector("[data-download-pdf]").addEventListener("click",event=>downloadIssuedCertificate(issued,event.currentTarget));
  }
 }
