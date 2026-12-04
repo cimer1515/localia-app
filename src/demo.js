@@ -155,18 +155,37 @@ async function createCertificatePdf(type,certificateData){
 async function savePendingIssue(id){
  const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe un certificado pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- setNotice("Guardando el PDF y su hash SHA-256 en Supabase…");
+ setNotice("Conectando con Supabase para guardar el PDF y su SHA-256…");
  const {data,error}=await supabase.functions.invoke("register-certificate",{body:{
   certificateId:pending.certificateId,
   documentHash:pending.documentHash,
   certificatePdfBase64:pending.pdfBase64,
   certificateData:pending.certificateData
  }});
- if(error)throw new Error(error.message||"No se pudo guardar el certificado en Supabase.");
+ if(error){
+  let message=error.message||"No se pudo guardar el certificado en Supabase.";
+  try{const response=error.context;if(response&&typeof response.clone==="function"){const detail=await response.clone().json();if(detail?.error)message=detail.error;else if(response.status)message+=" (HTTP "+response.status+")";}}catch{}
+  throw new Error(message);
+ }
  if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento del certificado.");
  state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath};
  delete state.pendingIssues[id];save();
- setNotice("PDF guardado en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
+ setNotice("Confirmado: PDF y SHA-256 guardados en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
+}
+
+async function downloadIssuedCertificate(issued,button){
+ const original=button.textContent;button.disabled=true;button.textContent="Preparando PDF…";
+ try{
+  const {data,error}=await supabase.functions.invoke("verify-certificate",{body:{certificateId:issued.certificateId}});
+  if(error)throw new Error(error.message||"No se pudo recuperar el PDF guardado.");
+  if(!data?.verified||!data?.downloadUrl)throw new Error(data?.error||"Supabase no entregó un enlace de descarga válido.");
+  const link=document.createElement("a");link.href=data.downloadUrl;link.target="_blank";link.rel="noopener";link.download="CAUSA-"+issued.certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();
+  setNotice("Descarga solicitada desde el PDF almacenado en Supabase.");
+ }catch(error){
+  const binary=atob(issued.pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="CAUSA-"+issued.certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  setNotice("No se pudo recuperar el archivo remoto ("+(error.message||"error") +"). Se descargó la copia PDF generada en este dispositivo.");
+ }finally{button.disabled=false;button.textContent=original;}
 }
 
 async function issueDemoCertificate(type,id){
@@ -194,7 +213,7 @@ async function renderApproved(){
   card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"Emisión pendiente. Reintenta para continuar.":"Listo para generar PDF, guardar en Supabase y habilitar descarga + QR.")+'</p><div class="cert-actions">'+(issued?'<button class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button class="demo-btn primary" data-issue>'+(pending?"Reintentar emisión":"Guardar PDF en Supabase y habilitar descarga")+'</button>')+'</div>';
   target.appendChild(card);
   if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));}
-  else card.querySelector("[data-download-pdf]").addEventListener("click",()=>{const binary=atob(issued.pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CAUSA-"+issued.certificateId+".pdf";a.click();URL.revokeObjectURL(url);});
+  else card.querySelector("[data-download-pdf]").addEventListener("click",event=>downloadIssuedCertificate(issued,event.currentTarget));
  }
 }
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
