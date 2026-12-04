@@ -179,47 +179,73 @@ function downloadPdfBase64(pdfBase64,certificateId){
  const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="CAUSA-"+certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
-async function downloadIssuedCertificate(issued,button){
- const original=button.textContent;button.disabled=true;button.textContent="Preparando PDF…";
- try{
-  const {data,error}=await supabase.functions.invoke("verify-certificate",{body:{certificateId:issued.certificateId}});
-  if(error)throw new Error(error.message||"No se pudo recuperar el PDF guardado.");
-  if(!data?.verified||!data?.downloadUrl)throw new Error(data?.error||"Supabase no entregó un enlace de descarga válido.");
-  const link=document.createElement("a");link.href=data.downloadUrl;link.target="_blank";link.rel="noopener";link.download="CAUSA-"+issued.certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();
-  setNotice("Descarga solicitada desde el PDF almacenado en Supabase.");
- }catch(error){
-  const binary=atob(issued.pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="CAUSA-"+issued.certificateId+".pdf";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  setNotice("No se pudo recuperar el archivo remoto ("+(error.message||"error") +"). Se descargó la copia PDF generada en este dispositivo.");
- }finally{button.disabled=false;button.textContent=original;}
-}
-
 async function issueDemoCertificate(type,id){
- const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-issue]");
+ const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-generate-pdf]");
  const setCardStatus=m=>{if(status)status.textContent=m;};
- if(state.issued[id]){setCardStatus("Ya emitido y guardado en Supabase.");return;}
- if(!supabase){setCardStatus("Falta conexión con Supabase.");return;}
+ if(state.issued[id]){setCardStatus("El PDF ya está registrado en Supabase.");return;}
+ if(state.pendingIssues[id]){setCardStatus("El PDF ya está generado. Puedes guardarlo en Supabase o descargarlo.");return;}
  if(button)button.disabled=true;
  try{
-  if(!state.pendingIssues[id]){
-   const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
-   const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
-   const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
-   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData};save();
-  }
-  setCardStatus("Subiendo PDF y SHA-256 a Supabase…");await savePendingIssue(id);await renderApproved();
- }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;await renderApproved();}
+  const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
+  const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
+  const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
+  state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData};
+  save();
+  setNotice("PDF generado correctamente. Ahora puedes descargarlo o guardarlo en Supabase por separado.");
+  await renderApproved();
+ }catch(e){
+  setCardStatus("No se pudo generar el PDF: "+(e.message||"Error desconocido."));
+  if(button)button.disabled=false;
+ }
 }
+
+async function storeDemoCertificate(id){
+ const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-save-supabase]");
+ if(!state.pendingIssues[id]){if(status)status.textContent="Primero genera el PDF.";return;}
+ if(button){button.disabled=true;button.textContent="Guardando en Supabase…";}
+ try{
+  await savePendingIssue(id);
+  await renderApproved();
+ }catch(e){
+  if(status)status.textContent="No se guardó en Supabase: "+(e.message||"Error desconocido")+". El PDF sigue disponible para descargar y puedes reintentar.";
+  if(button){button.disabled=false;button.textContent="Reintentar guardado en Supabase";}
+ }
+}
+
+function downloadDemoCertificate(id){
+ const item=state.issued[id]||state.pendingIssues[id];
+ if(!item?.pdfBase64){setNotice("Primero genera el PDF para habilitar su descarga.");return;}
+ try{
+  downloadPdfBase64(item.pdfBase64,item.certificateId);
+  setNotice(state.issued[id]?"Descarga del PDF generado y registrado iniciada.":"Descarga del PDF generado iniciada. Este archivo también puede guardarse después en Supabase.");
+ }catch(error){
+  setNotice("No se pudo iniciar la descarga: "+(error.message||"Error desconocido"));
+ }
+}
+
 async function renderApproved(){
- const target=$("#approved-certs");if(!target)return;target.replaceChildren();if(state.stage!=="approved"){target.innerHTML='<p class="cert-placeholder">El expediente aún no está aprobado por la entidad demo. Cuando se apruebe, aquí aparecerán los botones para enviar y guardar en Supabase y para descargar cada PDF.</p>';return;}
+ const target=$("#approved-certs");if(!target)return;target.replaceChildren();if(state.stage!=="approved"){target.innerHTML='<p class="cert-placeholder">El expediente aún no está aprobado por la entidad demo. Cuando se apruebe, aquí aparecerán los certificados.</p>';return;}
  for(const t of certTypes){
   const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
   const title=t.title.replace("Formato demo · ","Constancia demo · ");
   const qrPreview=issued?await QRCode.toDataURL(createCertificateVerificationUrl(issued.certificateId),{width:180,margin:1}):"";
-  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"PDF generado y pendiente de guardar. Puedes descargarlo ahora o reintentar el envío.":"Listo para generar PDF, guardar en Supabase y habilitar descarga + QR.")+'</p><div class="cert-actions">'+(issued?'<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button type="button" class="demo-btn primary" data-issue>'+(pending?"Reintentar envío y guardar en Supabase":"Generar, enviar y guardar en Supabase")+'</button>'+(pending?'<button type="button" class="demo-btn" data-download-pending>Descargar PDF</button>':'') )+'</div>';
+  const statusText=issued?"PDF guardado en Supabase.":pending?"PDF generado. Pendiente de guardar en Supabase.":"Genera el PDF para habilitar las acciones independientes.";
+  let actions="";
+  if(issued){
+   actions='<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>';
+  }else if(pending){
+   actions='<button type="button" class="demo-btn primary" data-save-supabase>Guardar PDF en Supabase</button><button type="button" class="demo-btn" data-download-pdf>Descargar PDF</button>';
+  }else{
+   actions='<button type="button" class="demo-btn primary" data-generate-pdf>Generar PDF</button><button type="button" class="demo-btn" data-download-pdf disabled>Descargar PDF</button><button type="button" class="demo-btn" data-save-supabase disabled>Guardar PDF en Supabase</button>';
+  }
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
   target.appendChild(card);
-  if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));const downloadPending=card.querySelector("[data-download-pending]");if(downloadPending)downloadPending.addEventListener("click",()=>{downloadPdfBase64(pending.pdfBase64,pending.certificateId);setNotice("Descarga del PDF pendiente iniciada desde esta aplicación.");});}
-  else card.querySelector("[data-download-pdf]").addEventListener("click",event=>downloadIssuedCertificate(issued,event.currentTarget));
+  const generate=card.querySelector("[data-generate-pdf]");
+  if(generate)generate.addEventListener("click",()=>issueDemoCertificate(t,id));
+  const store=card.querySelector("[data-save-supabase]");
+  if(store&&!store.disabled)store.addEventListener("click",()=>storeDemoCertificate(id));
+  const download=card.querySelector("[data-download-pdf]");
+  if(download&&!download.disabled)download.addEventListener("click",()=>downloadDemoCertificate(id));
  }
 }
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
