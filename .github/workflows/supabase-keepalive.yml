@@ -1,0 +1,26 @@
+name: Keep CAUSA Supabase active
+
+on:
+  schedule:
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: causa-supabase-keepalive
+  cancel-in-progress: true
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Send a real lightweight database query to Supabase
+        env:
+          KEEPALIVE_URL: https://ihyvsyeltdkonepihelz.supabase.co/functions/v1/causa-keepalive
+        run: |
+          curl --fail --silent --show-error \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            --max-time 30 "$KEEPALIVE_URL"
