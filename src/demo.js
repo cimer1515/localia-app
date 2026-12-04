@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s);
 function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{setNotice("No se pudo guardar en este navegador. Exporta o imprime tus resultados de prueba.");}}
 function setNotice(msg){const n=$("#notice");if(n)n.textContent=msg;}
 function validBusiness(){const b=state.business;return !!(b.businessName.trim()&&b.activity.trim()&&b.city.trim()&&b.address.trim()&&b.owner.trim()&&Number(b.area)>=8);}
-function validDocs(){return !!(state.docs.registration.trim()&&state.docs.ownerId.trim()&&state.docs.addressProof.trim()&&state.planNotes.trim()&&Object.values(state.planCells).length>=2);}
+function validDocs(){return !!(state.docs.ownerId.trim()&&state.docs.addressProof.trim()&&state.planNotes.trim()&&Object.values(state.planCells).length>=2);}
 function canSubmit(){return validBusiness()&&validDocs();}
 function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
@@ -40,9 +40,8 @@ ${field("owner","Responsable del trámite",state.business.owner)}
 ${field("area","Área aproximada (m²)",state.business.area,"number")}
 ${field("email","Correo de contacto (opcional)",state.business.email,"email",false)}
 </div></section>
-<section class="demo-panel"><div class="panel-heading"><span>02</span><div><h2>Datos y formatos para los certificados</h2><p>Escribe la referencia de los documentos que entregarías a la entidad. En la prueba no necesitas documentos oficiales.</p></div></div>
+<section class="demo-panel"><div class="panel-heading"><span>02</span><div><h2>Datos y formatos para los certificados</h2><p>Registra los datos de respaldo del responsable y la ubicación. Los permisos del negocio se tramitan después de registrar el establecimiento.</p></div></div>
 <div class="demo-form">
-${field("registration","Registro / permiso del negocio (referencia)",state.docs.registration)}
 ${field("ownerId","Identificación del responsable (referencia ficticia)",state.docs.ownerId)}
 ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addressProof)}
 <label class="demo-field wide"><span>Observaciones o datos adicionales</span><textarea name="notes" rows="3">${esc(state.docs.notes)}</textarea></label>
@@ -61,13 +60,13 @@ bind();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
 function bind(){
-$("#applicant-form").addEventListener("input",e=>{if(e.target.name){if(["businessName","businessType","activity","city","address","owner","area","email"].includes(e.target.name))state.business[e.target.name]=e.target.value;else if(["registration","ownerId","addressProof","notes"].includes(e.target.name))state.docs[e.target.name]=e.target.value;else if(e.target.name==="planNotes")state.planNotes=e.target.value;save();updatePreview();renderStatus();}});
+$("#applicant-form").addEventListener("input",e=>{if(e.target.name){if(["businessName","businessType","activity","city","address","owner","area","email"].includes(e.target.name))state.business[e.target.name]=e.target.value;else if(["ownerId","addressProof","notes"].includes(e.target.name))state.docs[e.target.name]=e.target.value;else if(e.target.name==="planNotes")state.planNotes=e.target.value;save();updatePreview();renderStatus();}});
 
-$("#send-case").addEventListener("click",()=>{readForm();if(!$("#legal-accept").checked){setNotice("Lee y acepta los términos y el aviso de privacidad antes de continuar.");$("#legal-accept").focus();return;}state.legalAcceptance={version:"0.1-draft",acceptedAt:new Date().toISOString(),demoOnly:true};if(!canSubmit()){setNotice("Completa los datos obligatorios, las 3 referencias documentales, selecciona al menos 2 áreas y describe la distribución.");document.querySelector("#business-panel").scrollIntoView({behavior:"smooth"});return;}if(state.stage==="corrections"){state.stage="resubmitted";}else state.stage="submitted";state.reviewNote="";save();renderStatus();renderReviewer();setNotice("Expediente enviado a la entidad demo.");$("#reviewer-note").scrollIntoView({behavior:"smooth",block:"center"});});
+$("#send-case").addEventListener("click",()=>{readForm();if(!$("#legal-accept").checked){setNotice("Lee y acepta los términos y el aviso de privacidad antes de continuar.");$("#legal-accept").focus();return;}state.legalAcceptance={version:"0.1-draft",acceptedAt:new Date().toISOString(),demoOnly:true};if(!canSubmit()){setNotice("Completa los datos obligatorios, las referencias del responsable y la ubicación, selecciona al menos 2 áreas y describe la distribución.");document.querySelector("#business-panel").scrollIntoView({behavior:"smooth"});return;}if(state.stage==="corrections"){state.stage="resubmitted";}else state.stage="submitted";state.reviewNote="";save();renderStatus();renderReviewer();setNotice("Expediente enviado a la entidad demo.");$("#reviewer-note").scrollIntoView({behavior:"smooth",block:"center"});});
 $("#resend-case").addEventListener("click",()=>{$("#send-case").click();});
 $("#area-tool").addEventListener("change",drawGrid);
 }
-function readForm(){const f=new FormData($("#applicant-form"));for(const k of ["businessName","businessType","activity","city","address","owner","area","email"])state.business[k]=f.get(k)||"";for(const k of ["registration","ownerId","addressProof","notes"])state.docs[k]=f.get(k)||"";state.planNotes=f.get("planNotes")||"";}
+function readForm(){const f=new FormData($("#applicant-form"));for(const k of ["businessName","businessType","activity","city","address","owner","area","email"])state.business[k]=f.get(k)||"";for(const k of ["ownerId","addressProof","notes"])state.docs[k]=f.get(k)||"";state.planNotes=f.get("planNotes")||"";}
 let dragStart=null,dragCurrent=null,dragging=false;
 function drawGrid(){
  const grid=$("#area-grid");if(!grid)return;grid.innerHTML="";
