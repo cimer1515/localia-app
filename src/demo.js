@@ -1,8 +1,6 @@
 import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { supabase, createCertificateVerificationUrl } from "./supabase.js";
-import { connectMEWallet, getMEWalletStatus, registerHashSelfTransfer, registerDocumentHash, createCredentialId } from "./me-network.js";
-import { getMEChainId } from "./me-network-config.js";
 import "./demo.css";
 
 const root=document.querySelector("#causa-demo");
@@ -16,7 +14,7 @@ const certTypes=[
 ];
 const initial={business:{businessName:"",businessType:"cafeteria",activity:"",city:"Riobamba",address:"",owner:"",area:"48",email:""},docs:{registration:"",ownerId:"",addressProof:"",notes:""},selectedAreas:[],planCells:{},planNotes:"",stage:"draft",reviewNote:"",correction:"",reviewedAt:null,issued:{},pendingIssues:{}};
 let state;
-try{const saved=JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem(LEGACY_STORAGE)||"{}");state={...initial,...saved,business:{...initial.business,...(saved.business||{})},docs:{...initial.docs,...(saved.docs||{})},issued:{...(saved.issued||{})},pendingIssues:{...(saved.pendingIssues||{})}};for(const [key,item] of Object.entries(state.issued)){if(!item?.pdfBase64||!item?.contractTxHash)delete state.issued[key];}for(const [key,item] of Object.entries(state.pendingIssues)){if(!item?.pdfBase64||!item?.credentialId)delete state.pendingIssues[key];}}catch{state=structuredClone(initial);}
+try{const saved=JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem(LEGACY_STORAGE)||"{}");state={...initial,...saved,business:{...initial.business,...(saved.business||{})},docs:{...initial.docs,...(saved.docs||{})},issued:{...(saved.issued||{})},pendingIssues:{...(saved.pendingIssues||{})}};for(const [key,item] of Object.entries(state.issued)){if(!item?.pdfBase64||!item?.stored)delete state.issued[key];}}catch{state=structuredClone(initial);}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{setNotice("No se pudo guardar en este navegador. Exporta o imprime tus resultados de prueba.");}}
@@ -24,22 +22,11 @@ function setNotice(msg){const n=$("#notice");if(n)n.textContent=msg;}
 function validBusiness(){const b=state.business;return !!(b.businessName.trim()&&b.activity.trim()&&b.city.trim()&&b.address.trim()&&b.owner.trim()&&Number(b.area)>=8);}
 function validDocs(){return !!(state.docs.registration.trim()&&state.docs.ownerId.trim()&&state.docs.addressProof.trim()&&state.planNotes.trim()&&Object.values(state.planCells).length>=2);}
 function canSubmit(){return validBusiness()&&validDocs();}
-function bindMEPassConnect(){
- const button=$("#connect-me-pass"),status=$("#me-pass-status");if(!button||!status)return;
- const current=getMEWalletStatus();
- if(current.connected){status.textContent="Conectada: "+current.address+" · Chain ID "+current.chainId+" · "+current.providerName;button.textContent="Reconectar / cambiar cuenta";}
- button.addEventListener("click",async()=>{
-  button.disabled=true;status.textContent="Esperando autorización de conexión en ME Pass…";
-  try{const wallet=await connectMEWallet();status.textContent="ME Pass conectada: "+wallet.address+" · ME Network EVM (Chain ID "+wallet.chainId+"). Ya puedes continuar con la emisión demo.";status.className="wallet-status wallet-connected";button.textContent="ME Pass conectada";}
-  catch(e){status.textContent=e.message||"No se pudo conectar ME Pass.";status.className="wallet-status wallet-error";}
-  finally{button.disabled=false;}
- });
-}
 function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
 <header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><span class="demo-chip">UNA SOLA PANTALLA</span></header>
 <section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
-<div class="demo-alert"><b>Demostración HARBOR:</b> utiliza datos ficticios. La aprobación es de entidad de prueba. Tras aprobar, CAUSA genera el PDF, calcula SHA-256, solicita la transacción en ME Pass y guarda el PDF en Supabase. No constituye un permiso oficial.</div>\n<section class="demo-panel me-pass-panel"><div class="panel-heading"><span>ME</span><div><h2>Conectar ME Pass</h2><p>Conecta tu wallet EVM de ME Pass. CAUSA comprobará la red de prueba y solicitará tu autorización antes de cualquier transacción.</p></div></div><div id="me-pass-status" class="wallet-status" aria-live="polite">Wallet no conectada. No se solicitará ninguna firma hasta que inicies una emisión.</div><button type="button" class="demo-btn primary" id="connect-me-pass">Conectar ME Pass a ME Network</button><p class="wallet-note">No ingreses frase semilla, clave privada ni contraseña de ME Pass en CAUSA.</p></section>
+<div class="demo-alert"><b>Demostración CAUSA:</b> utiliza datos ficticios. Tras la aprobación de prueba, CAUSA genera el PDF, calcula SHA-256 y guarda el archivo en Supabase. La descarga del PDF queda disponible al finalizar el guardado. No constituye un documento oficial.</div>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
 <form id="applicant-form" class="single-form">
 <section class="demo-panel" id="business-panel"><div class="panel-heading"><span>01</span><div><h2>Datos del negocio</h2><p>Completa los datos del establecimiento y del solicitante.</p></div></div>
@@ -64,13 +51,13 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>03</span><div><h2>Distribución del local y señalética</h2><p>Selecciona las áreas que existen. Toca las celdas del plano para colocar o mover cada área.</p></div></div>
 <div class="plan-editor"><label class="demo-field"><span>Área o elemento que vas a dibujar</span><select id="area-tool">${areas.map(a=>'<option>'+esc(a)+'</option>').join("")}<option value="__ERASE__">Borrar área</option></select></label><p class="plan-help">Toca y arrastra sobre los cuadritos para formar un rectángulo. En el celular, mantén presionado y desliza.</p><div id="area-grid" class="area-grid" aria-label="Plano cuadriculado interactivo"></div><div class="plan-legend"><span>🟦 Área seleccionada</span><span>🟩 Ruta de circulación sugerida</span><span>🟥 Señalética referencial</span></div><div class="plan-image-panel"><h3>Imagen de distribución y seguridad</h3><p>CAUSA propone ubicación de señales, extintor y botiquín según las áreas marcadas.</p><div id="plan-image"></div><button type="button" class="demo-btn primary" id="download-plan">Descargar imagen del plano (PNG)</button></div></div>
 <label class="demo-field wide"><span>Describe entradas, flujo, adaptaciones o señalética requerida *</span><textarea name="planNotes" rows="3" required>${esc(state.planNotes)}</textarea></label><p class="plan-caution">Croquis ilustrativo de preparación. No es un plano técnico ni reemplaza la revisión profesional.</p></section>
-<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás emitir el PDF final, registrar su huella en ME Network y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
+<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás guardar el PDF en Supabase, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
 <section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
 <section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
 <section class="demo-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados aprobados</h2><p>Después de aprobar, emite cada certificado. CAUSA guardará el PDF en Supabase y habilitará su descarga y QR de verificación.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Aún no hay certificados aprobados.</p></div></section>
 </form>
-<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · ME Network sujeto a configuración y confirmación en ME Pass · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
-bind();bindMEPassConnect();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
+<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 en modo de prueba · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
+bind();drawGrid();updatePreview();renderStatus();renderReviewer();if(state.stage==="approved")renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
 function bind(){
@@ -167,31 +154,22 @@ async function createCertificatePdf(type,certificateData){
  return new Uint8Array(await pdf.save());
 }
 async function savePendingIssue(id){
- const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe una emisión pendiente.");
+ const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe un certificado pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- if(!pending.txHash||!pending.contractTxHash){
-  const wallet=await connectMEWallet();
-  if(import.meta.env.VITE_ME_ISSUER_WALLET&&wallet.address.toLowerCase()!==import.meta.env.VITE_ME_ISSUER_WALLET.toLowerCase())throw new Error("La wallet conectada no coincide con la emisora configurada para CAUSA.");
-  if(wallet.chainId!==getMEChainId(import.meta.env))throw new Error("La wallet no está en la red ME configurada.");
-  if(!pending.txHash){
-   setNotice("Paso 1/2: confirma en ME Pass la transferencia mínima de 0.000001 ME con el SHA-256 en los datos.");
-   const tx=await registerHashSelfTransfer(pending.documentHash);
-   pending.txHash=tx.hash;pending.chainId=tx.chainId;pending.issuerWallet=tx.address;state.pendingIssues[id]=pending;save();
-  }
-  if(!pending.contractTxHash){
-   setNotice("Paso 2/2: confirma en ME Pass la llamada al contrato CAUSA para registrar la huella on-chain.");
-   const receipt=await registerDocumentHash(pending.credentialId,"0x"+pending.documentHash);
-   if(!receipt||receipt.status!==1)throw new Error("El contrato CAUSA no confirmó el registro on-chain.");
-   pending.contractTxHash=receipt.hash;pending.registryAddress=import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS||"";state.pendingIssues[id]=pending;save();
-  }
- }
- setNotice("Las dos transacciones están confirmadas. Validando ambas y guardando el PDF privado en Supabase…");
- const {data,error}=await supabase.functions.invoke("register-certificate",{body:{certificateId:pending.certificateId,documentHash:pending.documentHash,certificatePdfBase64:pending.pdfBase64,certificateData:pending.certificateData,txHash:pending.txHash,contractTxHash:pending.contractTxHash,credentialId:pending.credentialId,registryAddress:pending.registryAddress,chainId:pending.chainId,issuerWallet:pending.issuerWallet}});
- if(error)throw new Error(error.message||"No se pudo guardar el certificado.");
- if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento.");
- state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,txHash:pending.txHash,contractTxHash:pending.contractTxHash,credentialId:pending.credentialId,registryAddress:pending.registryAddress,chainId:pending.chainId,issuerWallet:pending.issuerWallet,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true};
- delete state.pendingIssues[id];save();setNotice("Certificado emitido: PDF en Supabase, SHA-256 en la transacción y registro del contrato CAUSA verificados. QR listo.");
+ setNotice("Guardando el PDF y su hash SHA-256 en Supabase…");
+ const {data,error}=await supabase.functions.invoke("register-certificate",{body:{
+  certificateId:pending.certificateId,
+  documentHash:pending.documentHash,
+  certificatePdfBase64:pending.pdfBase64,
+  certificateData:pending.certificateData
+ }});
+ if(error)throw new Error(error.message||"No se pudo guardar el certificado en Supabase.");
+ if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento del certificado.");
+ state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath};
+ delete state.pendingIssues[id];save();
+ setNotice("PDF guardado en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
 }
+
 async function issueDemoCertificate(type,id){
  const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-issue]");
  const setCardStatus=m=>{if(status)status.textContent=m;};
@@ -203,9 +181,9 @@ async function issueDemoCertificate(type,id){
    const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
    const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
    const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
-   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData,credentialId:createCredentialId(),txHash:"",contractTxHash:"",registryAddress:"",chainId:null,issuerWallet:""};save();
+   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData};save();
   }
-  setCardStatus("Preparando transacción en ME Pass…");await savePendingIssue(id);await renderApproved();
+  setCardStatus("Subiendo PDF y SHA-256 a Supabase…");await savePendingIssue(id);await renderApproved();
  }catch(e){setCardStatus("Pendiente: "+(e.message||"No se completó la emisión.")+" Puedes reintentar sin volver a generar el PDF.");if(button)button.disabled=false;}
 }
 async function renderApproved(){
@@ -214,7 +192,7 @@ async function renderApproved(){
   const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
   const title=t.title.replace("Formato demo · ","Constancia demo · ");
   const qrPreview=issued?await QRCode.toDataURL(createCertificateVerificationUrl(issued.certificateId),{width:180,margin:1}):"";
-  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>Registro on-chain confirmado</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"Emisión pendiente. Reintenta para continuar.":"Listo para generar PDF, QR, SHA-256 y registrar en ME Network.")+'</p><div class="cert-actions">'+(issued?'<button class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button class="demo-btn primary" data-issue>'+(pending?"Reintentar emisión":"Emitir PDF + registrar en ME Pass")+'</button>')+'</div>';
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+(issued?"Emitido y guardado en Supabase.":pending?"Emisión pendiente. Reintenta para continuar.":"Listo para generar PDF, guardar en Supabase y habilitar descarga + QR.")+'</p><div class="cert-actions">'+(issued?'<button class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>': '<button class="demo-btn primary" data-issue>'+(pending?"Reintentar emisión":"Guardar PDF en Supabase y habilitar descarga")+'</button>')+'</div>';
   target.appendChild(card);
   if(!issued){card.querySelector("[data-issue]").addEventListener("click",()=>issueDemoCertificate(t,id));}
   else card.querySelector("[data-download-pdf]").addEventListener("click",()=>{const binary=atob(issued.pdfBase64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CAUSA-"+issued.certificateId+".pdf";a.click();URL.revokeObjectURL(url);});
