@@ -145,7 +145,7 @@ async function createCertificatePdf(type,certificateData){
  let y=604;const fields=[["Establecimiento",certificateData.businessName],["Actividad",certificateData.activity],["Responsable",certificateData.owner],["Ciudad",certificateData.city],["Dirección",certificateData.address],["Área declarada",certificateData.area+" m²"],["Referencias declaradas",certificateData.references],["Observaciones",certificateData.notes]];
  for(const [label,value] of fields){drawPdfText(page,label.toUpperCase(),{x:42,y,size:8,font:bold,color:rgb(0.42,0.5,0.6)});y-=15;y=drawWrapped(page,value,42,y,font,11,350,rgb(0.12,0.2,0.3))-15;}
  const qrData=await QRCode.toDataURL(createCertificateVerificationUrl(certificateData.certificateId),{width:300,margin:1,errorCorrectionLevel:"M"});
- const qrBytes=await fetch(qrData).then(r=>r.arrayBuffer()),qr=await pdf.embedPng(qrBytes);
+ const qrBase64=qrData.slice(qrData.indexOf(",")+1),qrBinary=atob(qrBase64),qrBytes=new Uint8Array(qrBinary.length);for(let i=0;i<qrBinary.length;i++)qrBytes[i]=qrBinary.charCodeAt(i);const qr=await pdf.embedPng(qrBytes);
  page.drawImage(qr,{x:410,y:220,width:135,height:135});
  drawPdfText(page,"ESCANEA PARA",{x:422,y:205,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
  drawPdfText(page,"VERIFICAR",{x:433,y:192,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
