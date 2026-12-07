@@ -25,6 +25,12 @@ The GitHub copies of these Edge Functions now fail closed unless explicit config
 
 These are source changes only. They are not active in Supabase until separately reviewed and explicitly deployed. Do not set the enable/confirmation flags until ME Pass/Meta Earth has supplied and verified the official parameters and CAUSA has passed a controlled test.
 
+## Legacy browser wallet code
+
+The existing `src/me-network.js` and `src/admin.js` contain an older browser-injected wallet flow targeting EVM Testnet chain ID `400`. It is intentionally left untouched so the current certificate/admin interface is not disturbed. Do not use that legacy connection for Mainnet issuance. The target implementation is backend signing from the CAUSA wallet after the official ME Pass server-side integration method is confirmed.
+
+The backend preflight functions use normal RPC network discovery and compare the endpoint's reported chain ID with the explicit configured value; they must not trust a statically injected chain ID.
+
 ## Required official values — still pending
 
 Do not guess or copy the Testnet values.
