@@ -25,10 +25,11 @@ Deno.serve(async (req: Request) => {
   const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const txValueWei = Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000";
+  const txValueWei = Deno.env.get("ME_TX_VALUE_WEI") || "";
   const missingSecrets = [
     !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
-    !rpcUrl && "ME_EVM_RPC_URL",
+    !rpcUrl && "ME_EVM_RPC_URL (official HTTPS Mainnet endpoint)",
+    (!!rpcUrl && !/^https:\/\//i.test(rpcUrl)) && "ME_EVM_RPC_URL must use HTTPS",
     !supabaseUrl && "SUPABASE_URL",
     !serviceKey && "SUPABASE_SERVICE_ROLE_KEY",
     networkMode !== "mainnet" && "ME_EVM_NETWORK=mainnet (testnet is not accepted)",
