@@ -9,7 +9,8 @@
     "test": "node --test",
     "preview": "vite preview --host 0.0.0.0",
     "compile:contract": "node scripts/compile-contract.js",
-    "deploy:me-contract": "node scripts/deploy-contract.js"
+    "deploy:me-contract": "node scripts/deploy-contract.js",
+    "prepare:supabase-registry": "npm run compile:contract && node scripts/prepare-supabase-registry-artifact.js"
   },
   "dependencies": {
     "ethers": "^6.17.0",
