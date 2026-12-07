@@ -58,6 +58,7 @@ Deno.serve(async (req) => {
     if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
       return reply({ error: "Server wallet/network secrets are incomplete." }, 503);
     }
+    if (!rpcUrl.startsWith("https://")) return reply({ error: "ME_EVM_RPC_URL must be the official HTTPS Mainnet endpoint." }, 503);
 
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: registryConfig, error: registryConfigError } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
