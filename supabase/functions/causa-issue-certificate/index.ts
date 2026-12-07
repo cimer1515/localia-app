@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     }
     if (await sha256(pdf) !== documentHash) return reply({ error: "PDF SHA-256 mismatch." }, 400);
 
-    const provider = new JsonRpcProvider(rpcUrl, chainId, { staticNetwork: true });
+    const provider = new JsonRpcProvider(rpcUrl);
     const network = await provider.getNetwork();
     if (Number(network.chainId) !== chainId) return reply({ error: "RPC chain ID does not match configured ME Network." }, 409);
     const signer = new Wallet(privateKey.startsWith("0x") ? privateKey : "0x" + privateKey, provider);
