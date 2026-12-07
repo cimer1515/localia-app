@@ -29,7 +29,7 @@ Deno.serve(async req=>{
 
   const {data:current,error:configError}=await db.from("causa_network_config").select("value").eq("key","registry_address").maybeSingle();
   if(configError)throw new Error("Could not read CAUSA network configuration.");
-  const provider=new JsonRpcProvider(rpcUrl,chainId,{staticNetwork:true});
+  const provider=new JsonRpcProvider(rpcUrl);
   const network=await provider.getNetwork();
   if(Number(network.chainId)!==chainId)return reply({error:"RPC chain ID does not match ME_EVM_CHAIN_ID."},409);
   if(current?.value){
