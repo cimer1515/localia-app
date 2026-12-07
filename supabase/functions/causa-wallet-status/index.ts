@@ -19,7 +19,9 @@ Deno.serve(async (req: Request) => {
 
   const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
   const rpcUrl = Deno.env.get("ME_EVM_RPC_URL") || "";
-  const expectedChainId = Number(Deno.env.get("ME_EVM_CHAIN_ID") || "400");
+  const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
+  const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
+  const expectedChainId = Number(chainIdRaw);
   const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -28,7 +30,10 @@ Deno.serve(async (req: Request) => {
     !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
     !rpcUrl && "ME_EVM_RPC_URL",
     !supabaseUrl && "SUPABASE_URL",
-    !serviceKey && "SUPABASE_SERVICE_ROLE_KEY"
+    !serviceKey && "SUPABASE_SERVICE_ROLE_KEY",
+    networkMode !== "mainnet" && "ME_EVM_NETWORK=mainnet (testnet is not accepted)",
+    (!chainIdRaw || !Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) && "ME_EVM_CHAIN_ID (official numeric Mainnet EVM chain ID)",
+    !Deno.env.get("ME_TX_VALUE_WEI") && "ME_TX_VALUE_WEI (explicitly confirmed transaction value)"
   ].filter(Boolean);
 
   if (missingSecrets.length) return new Response(JSON.stringify({ ready: false, missingSecrets }), { headers });
