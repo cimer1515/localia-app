@@ -12,7 +12,12 @@ Deno.serve(async req=>{
   if(!jwt)return reply({error:"Admin login required."},401);
   const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const privateKey=Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY"),rpcUrl=Deno.env.get("ME_EVM_RPC_URL");
-  const chainId=Number(Deno.env.get("ME_EVM_CHAIN_ID")||"400");
+  const networkMode=Deno.env.get("ME_EVM_NETWORK")||"";
+  const chainIdRaw=Deno.env.get("ME_EVM_CHAIN_ID")||"";
+  const chainId=Number(chainIdRaw);
+  if(networkMode!=="mainnet")return reply({error:"Mainnet only: set ME_EVM_NETWORK=mainnet. Testnet deployment is disabled."},503);
+  if(!chainIdRaw||!Number.isSafeInteger(chainId)||chainId<=0)return reply({error:"Set the official numeric ME Mainnet EVM Chain ID. No default is allowed."},503);
+  if(Deno.env.get("ME_CONFIRM_MAINNET_DEPLOY")!=="YES")return reply({error:"Mainnet deployment is locked. Explicit deployment approval is required."},403);
   if(!url||!serviceKey||!privateKey||!rpcUrl)return reply({error:"CAUSA wallet or ME Network secrets are missing."},503);
   const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await db.auth.getUser(jwt),user=userData?.user;
