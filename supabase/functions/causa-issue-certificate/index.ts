@@ -44,9 +44,17 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY");
     const rpcUrl = Deno.env.get("ME_EVM_RPC_URL");
-    const chainId = Number(Deno.env.get("ME_EVM_CHAIN_ID") || "400");
+    const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
+    const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
+    const chainId = Number(chainIdRaw);
+    const issuanceEnabled = Deno.env.get("ME_ISSUANCE_ENABLED") || "";
     const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
-    const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
+    const txValueRaw = Deno.env.get("ME_TX_VALUE_WEI") || "";
+    if (networkMode !== "mainnet") return reply({ error: "Mainnet only: set ME_EVM_NETWORK=mainnet. Testnet issuance is disabled." }, 503);
+    if (!chainIdRaw || !Number.isSafeInteger(chainId) || chainId <= 0) return reply({ error: "Set the official numeric ME Mainnet EVM Chain ID. No default is allowed." }, 503);
+    if (issuanceEnabled !== "YES") return reply({ error: "Blockchain issuance is locked until CAUSA explicitly enables it after Mainnet validation." }, 503);
+    if (!txValueRaw || !/^\d+$/.test(txValueRaw) || BigInt(txValueRaw) <= 0n) return reply({ error: "Set an explicitly confirmed positive ME_TX_VALUE_WEI." }, 503);
+    const txValue = BigInt(txValueRaw);
     if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
       return reply({ error: "Server wallet/network secrets are incomplete." }, 503);
     }
