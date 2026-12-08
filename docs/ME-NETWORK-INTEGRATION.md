@@ -1,5 +1,7 @@
 # CAUSA + ME Network: integración técnica
 
+> **Estado actualizado:** el flujo EIP-1193 de wallet del usuario descrito más abajo es histórico y no debe activarse para la emisión actual. La Edge Function activa usa una wallet emisora de Causa en servidor. La conexión de usuario queda deshabilitada hasta confirmar la integración Open Platform y los parámetros EVM de Mainnet.
+
 ## Decisión de arquitectura (noviembre de 2026)
 
 La documentación oficial de Meta Earth indica que ME Network mainnet es compatible con EVM desde el 15 de septiembre de 2026. Meta Earth también publica el paquete oficial `meta-earth-js-sdk`, que funciona en navegador y Node.js y documenta operaciones de contratos EVM.
