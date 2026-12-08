@@ -12,6 +12,8 @@ Deno.serve(async req=>{
   if(!jwt)return reply({error:"Admin login required."},401);
   const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const privateKey=Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY"),rpcUrl=Deno.env.get("ME_EVM_RPC_URL");
+  const networkMode=Deno.env.get("ME_EVM_NETWORK")||"";
+  if(networkMode!=="mainnet")return reply({error:"Causa registry deployment is restricted to ME Network Mainnet. Set ME_EVM_NETWORK=mainnet only after official confirmation."},503);
   const chainIdRaw=Deno.env.get("ME_EVM_CHAIN_ID")||"";
   if(!/^\d+$/.test(chainIdRaw)||!Number.isSafeInteger(Number(chainIdRaw))||Number(chainIdRaw)<=0)return reply({error:"ME_EVM_CHAIN_ID must be set to the confirmed ME Network Mainnet EVM chain ID."},503);
   const chainId=Number(chainIdRaw);
@@ -46,7 +48,7 @@ Deno.serve(async req=>{
   const unitFee=fees.maxFeePerGas||fees.gasPrice;
   if(!unitFee)return reply({error:"ME Network did not return gas pricing."},503);
   const balance=await provider.getBalance(signer.address),required=gas*unitFee;
-  if(balance<required)return reply({error:"CAUSA wallet has insufficient test MEC for deployment.",walletAddress:signer.address,balanceWei:balance.toString(),estimatedGas:gas.toString(),estimatedCostWei:required.toString()},402);
+  if(balance<required)return reply({error:"CAUSA wallet has insufficient MEC for deployment.",walletAddress:signer.address,balanceWei:balance.toString(),estimatedGas:gas.toString(),estimatedCostWei:required.toString()},402);
   const contract=await factory.deploy();
   const deploymentTx=contract.deploymentTransaction();
   await contract.waitForDeployment();
