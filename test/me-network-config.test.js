@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getMEChainId } from "../src/me-network-config.js";
 
-test("defaults to Meta Earth EVM testnet chain ID 400", () => {
-  assert.equal(getMEChainId({}), 400);
+test("does not assume Testnet or any chain when no ID is configured", () => {
+  assert.equal(getMEChainId({}), null);
 });
 
-test("uses the configured chain ID", () => {
+test("uses an explicitly configured numeric chain ID", () => {
   assert.equal(getMEChainId({ VITE_ME_EVM_CHAIN_ID: "400" }), 400);
-  assert.equal(getMEChainId({ VITE_ME_EVM_CHAIN_ID: "11155111" }), 11155111);
+  assert.equal(getMEChainId({ VITE_ME_EVM_CHAIN_ID: "12345" }), 12345);
 });
 
 test("rejects invalid chain IDs", () => {
