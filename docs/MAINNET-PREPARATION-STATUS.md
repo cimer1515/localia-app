@@ -6,6 +6,9 @@ This branch is preparation only. It does not deploy Supabase functions, change S
 ## Source synchronization
 The active Supabase Edge Function sources for `causa-issue-certificate`, `causa-deploy-registry`, and `causa-wallet-status` were copied into the repository so GitHub can become the source of truth. Review this branch before merging.
 
+## Frontend safeguard
+The browser wallet module no longer supplies Testnet chain ID 400, Testnet RPC, or automatic Testnet network-add parameters. Wallet connection now stops before requesting wallet permission until a valid explicit EVM chain ID is configured. The example environment file leaves Mainnet network values blank.
+
 ## Testnet guard
 The hard-coded fallback EVM chain ID `400` has been removed from these three synchronized server functions. They now require an explicit positive numeric `ME_EVM_CHAIN_ID`. If it is absent or invalid, the functions return a configuration error instead of silently selecting Testnet.
 
@@ -20,6 +23,9 @@ This is not yet a Mainnet configuration. Do not set `ME_EVM_CHAIN_ID` until Meta
 
 ## Important architecture review
 The active issuance function uses a server-side Causa signer and does not require the applicant to sign the blockchain transaction. The older ME Pass connection document describes a different, user-wallet testnet flow and must be treated as historical until the Open Platform integration is confirmed.
+
+## Known deployment artifact gap
+The active `causa-deploy-registry` function reads `registry-artifact.json` beside its entrypoint. That file was not returned among the deployed function files, and the repository does not currently contain the expected artifact at that path. Contract deployment must remain blocked until the compiled artifact is safely generated and included in the function bundle.
 
 ## Before production activation
 1. Confirm RPC and EVM chain ID with Meta Earth.
