@@ -8,7 +8,7 @@ if (process.env.ME_CONFIRM_MAINNET_DEPLOY !== "YES") throw new Error("Mainnet de
 const rpcUrl = process.env.ME_EVM_RPC_URL;
 const privateKey = process.env.ME_DEPLOYER_PRIVATE_KEY;
 const chainIdSetting = process.env.ME_EVM_CHAIN_ID;
-if (!chainIdSetting || !/^\\d+$/.test(chainIdSetting)) {
+if (!chainIdSetting || !/^\d+$/.test(chainIdSetting)) {
   throw new Error("Set ME_EVM_CHAIN_ID to the confirmed numeric ME Network Mainnet EVM chain ID.");
 }
 const expectedChainId = Number(chainIdSetting);
