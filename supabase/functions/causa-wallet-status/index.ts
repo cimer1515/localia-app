@@ -27,7 +27,7 @@ Deno.serve(async (req: Request) => {
   const txValueWei = Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000";
   const missingSecrets = [
     !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
-    !rpcUrl && "ME_EVM_RPC_URL",
+
     (!/^\d+$/.test(expectedChainIdRaw) || !Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) && "ME_EVM_CHAIN_ID",
     !supabaseUrl && "SUPABASE_URL",
     !serviceKey && "SUPABASE_SERVICE_ROLE_KEY"
