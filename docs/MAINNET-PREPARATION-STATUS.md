@@ -1,44 +1,32 @@
-# Causa Mainnet preparation — status and safeguards
+# Causa — ME Network Testnet preparation
 
-## Scope
-This branch is preparation only. It does not deploy Supabase functions, change Supabase secrets, modify certificate approval behavior, or touch Netlify.
+## Confirmed network settings
+The official Meta Earth JS SDK publishes these Testnet EVM settings:
+- EVM JSON-RPC: `http://118.175.0.249:8545`
+- EVM Chain ID: `400`
+- Network mode: `testnet`
 
-## Source synchronization
-The active Supabase Edge Function sources for `causa-issue-certificate`, `causa-deploy-registry`, and `causa-wallet-status` were copied into the repository so GitHub can become the source of truth. Review this branch before merging.
+Meta Earth support confirmed Testnet is acceptable for the hackathon, provided at least one core feature runs on ME Network.
 
-## Mainnet-only safeguards
-- No Testnet RPC or chain ID defaults are supplied.
-- The standalone contract deployment script now requires `ME_EVM_NETWORK=mainnet`, a positive numeric `ME_EVM_CHAIN_ID`, and the explicit `ME_CONFIRM_MAINNET_DEPLOY=YES` confirmation.
-- The registry Edge Function must require the explicit Mainnet mode and confirmed numeric EVM chain ID.
-- Do not enter guessed RPC or chain ID values. Wait for Meta Earth confirmation.
+## Scope and safeguards
+- This branch prepares Causa for Testnet validation only.
+- No Supabase functions have been deployed and no Supabase secrets have been changed.
+- No certificate approval, PDF, QR, or existing certificate flow has been modified.
+- No Netlify action, build, or deployment has been performed.
+- The standalone deployment script and server functions reject any chain other than Testnet 400.
+- The initial transaction value is set to zero; gas still requires test MEC.
 
-## Required Mainnet values
-- `ME_EVM_NETWORK=mainnet`
-- `ME_EVM_RPC_URL`: official EVM JSON-RPC endpoint for ME Network Mainnet.
-- `ME_EVM_CHAIN_ID`: confirmed numeric EVM chain ID for ME Network Mainnet.
-- `ME_CAUSA_REGISTRY_ADDRESS`: Causa registry contract address after deployment.
-- `CAUSA_SIGNER_PRIVATE_KEY`: issuer signing key stored only as a Supabase secret, never in GitHub or the frontend.
-- `ME_TX_VALUE_WEI`: explicit transaction value approved for the final issuance design.
+## Contract compatibility
+The active issuance function expects `CausaCredentialRegistry`, including `authorizedIssuers`, `setIssuer`, `registerCredential`, and `verifyCredential`. The compiler script builds `contracts/CausaCredentialRegistry.sol` and generates the artifact consumed by the Supabase deployment function. The separate `CausaCertificateRegistry.sol` is not the artifact used by the current issuance flow and must not be deployed for this integration.
 
-## Contract artifact packaging
-The Supabase deployment function reads `registry-artifact.json` from its own folder. The compile script now generates that exact file as well as the local artifact:
-1. Run `npm run compile:contract` in a trusted local development environment.
-2. Review the compiler version, ABI and bytecode output.
-3. Commit `supabase/functions/causa-deploy-registry/registry-artifact.json` together with the reviewed function source.
-4. Only then consider deploying the Edge Function.
+## Remaining steps before a live Testnet transaction
+1. Compile the exact `CausaCredentialRegistry.sol` source and review its ABI/bytecode artifact.
+2. Confirm the Testnet RPC responds with `eth_chainId = 0x190` (decimal 400).
+3. Identify and fund the dedicated Causa Testnet signer with test MEC. Never send a seed phrase or private key in chat or commit it.
+4. Configure the Testnet values as Supabase secrets only after explicit approval.
+5. Deploy the reviewed registry and verify its address, owner, and issuer authorization.
+6. Register one test certificate hash and verify it with the contract and Testnet explorer.
+7. Confirm the QR links to the on-chain transaction/verification record.
 
-The generated artifact is intentionally not fabricated or checked in from an unverified compiler run in this preparation pass. Until it is generated, reviewed and committed, the registry deployment function is not deploy-ready.
-
-## Architecture note
-The issuance function uses a server-side Causa signer and does not require the applicant to sign the blockchain transaction. The ME Pass Open Platform integration remains a separate pending confirmation; do not assume its OAuth/callback/signing behavior.
-
-## Before production activation
-1. Receive and verify official Mainnet EVM RPC and numeric chain ID from Meta Earth.
-2. Generate and review the contract artifact using the pinned project compiler dependency.
-3. Review registry ownership, issuer authorization, gas funding and transaction value.
-4. Confirm ME Pass Open Platform requirements and whether it is needed for the chosen server-side signer architecture.
-5. Review access controls and idempotency in issuance.
-6. Deploy reviewed Supabase Edge Functions only after explicit authorization.
-7. Test certificate issuance and on-chain verification against the approved Mainnet registry.
-
-Merging this GitHub branch alone does not change Supabase runtime. Do not merge while Netlify deployment automation is prohibited.
+## Important
+The RPC URL is published by the official SDK but uses HTTP, not HTTPS. It is currently configured only for controlled Testnet development; confirm endpoint availability and transport requirements before production use. Testnet assets have no Mainnet value.
