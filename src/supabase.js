@@ -25,13 +25,14 @@ export async function getCausaWalletStatus() {
 }
 
 /**
- * Stores a demo certificate PDF and its SHA-256 in private Supabase Storage.
- * Blockchain fields are intentionally omitted while certificate testing is in hash-only mode.
+ * Stores an approved demo certificate PDF and registers its SHA-256 in ME Hub Mainnet through the secured server signer.
  */
 export async function persistCertificateToSupabase(record) {
   if (!supabase) {
     throw new Error("Supabase no está configurado. Añade VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY en Netlify.");
   }
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session) throw new Error("Inicia sesión como administrador en /admin.html antes de emitir certificados.");
   const { data, error } = await supabase.functions.invoke("register-certificate", {
     body: {
       certificateId: record.certificateId,
@@ -41,7 +42,7 @@ export async function persistCertificateToSupabase(record) {
     }
   });
   if (error) throw new Error(error.message || "No se pudo guardar el certificado en Supabase.");
-  if (!data?.stored) throw new Error(data?.error || "Supabase no confirmó el almacenamiento del certificado.");
+  if (!data?.stored || !data?.blockchainRegistered) throw new Error(data?.error || "CAUSA no confirmó el registro en ME Hub Mainnet.");
   return data;
 }
 
