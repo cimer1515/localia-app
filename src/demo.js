@@ -26,7 +26,7 @@ function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
 <header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><nav class="demo-nav-links"><a href="#business-panel">Expediente</a><a href="#certificates-panel">Certificados y PDF</a></nav><span class="demo-chip">UNA SOLA PANTALLA</span></header>
 <section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
-<div class="demo-alert"><b>Demostración CAUSA:</b> utiliza datos ficticios. Tras la aprobación de prueba, CAUSA genera el PDF, calcula SHA-256 y guarda el archivo en Supabase. La descarga del PDF queda disponible al finalizar el guardado. No constituye un documento oficial.</div>
+<div class="demo-alert"><b>Demostración CAUSA:</b> utiliza datos ficticios. Tras la aprobación de prueba, CAUSA genera el PDF, calcula SHA-256, registra la huella en ME Hub Mainnet y guarda el archivo en Supabase. La descarga queda disponible al finalizar el registro. No constituye un documento oficial.</div>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
 <form id="applicant-form" class="single-form">
 <section class="demo-panel" id="business-panel"><div class="panel-heading"><span>01</span><div><h2>Datos del negocio</h2><p>Completa los datos del establecimiento y del solicitante.</p></div></div>
@@ -53,7 +53,7 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás registrar el PDF en ME Hub Mainnet, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
 <section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
 <section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
-<section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y descarga de PDF</h2><p>Cuando la entidad demo apruebe el expediente, podrás guardar cada PDF en Supabase y descargarlo desde esta misma sección.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
+<section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y descarga de PDF</h2><p>Cuando la entidad demo apruebe el expediente, CAUSA registrará cada huella en ME Hub Mainnet y guardará los PDF en Supabase.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
 </form>
 <footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 · ME Hub Mainnet · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
 bind();drawGrid();updatePreview();renderStatus();renderReviewer();renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
@@ -211,8 +211,8 @@ async function storeDemoCertificate(id){
   await savePendingIssue(id);
   await renderApproved();
  }catch(e){
-  if(status)status.textContent="No se guardó en Supabase: "+(e.message||"Error desconocido")+". El PDF sigue disponible para descargar y puedes reintentar.";
-  if(button){button.disabled=false;button.textContent="Reintentar guardado en Supabase";}
+  if(status)status.textContent="No se completó el registro en Mainnet: "+(e.message||"Error desconocido")+". El PDF sigue disponible para descargar y puedes reintentar.";
+  if(button){button.disabled=false;button.textContent="Reintentar registro en Mainnet";}
  }
 }
 
@@ -221,7 +221,7 @@ function downloadDemoCertificate(id){
  if(!item?.pdfBase64){setNotice("Primero genera el PDF para habilitar su descarga.");return;}
  try{
   downloadPdfBase64(item.pdfBase64,item.certificateId);
-  setNotice(state.issued[id]?"Descarga del PDF generado y registrado iniciada.":"Descarga del PDF generado iniciada. Este archivo también puede guardarse después en Supabase.");
+  setNotice(state.issued[id]?"Descarga del PDF generado y registrado iniciada.":"Descarga del PDF generado iniciada. Este archivo también puede registrarse después en ME Hub Mainnet.");
  }catch(error){
   setNotice("No se pudo iniciar la descarga: "+(error.message||"Error desconocido"));
  }
@@ -238,7 +238,7 @@ async function renderApproved(){
   if(issued){
    actions='<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>';
   }else if(pending){
-   actions='<button type="button" class="demo-btn primary" data-save-supabase>Guardar PDF en Supabase</button><button type="button" class="demo-btn" data-download-pdf>Descargar PDF</button>';
+   actions='<button type="button" class="demo-btn primary" data-save-supabase>Registrar en Mainnet y guardar PDF</button><button type="button" class="demo-btn" data-download-pdf>Descargar PDF</button>';
   }else{
    actions='<button type="button" class="demo-btn primary" data-generate-pdf>Generar PDF</button><button type="button" class="demo-btn" data-download-pdf disabled>Descargar PDF</button><button type="button" class="demo-btn" data-save-supabase disabled>Guardar PDF en Supabase</button>';
   }
