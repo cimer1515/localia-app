@@ -13,10 +13,11 @@ Deno.serve(async req=>{
   const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const privateKey=Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY"),rpcUrl=Deno.env.get("ME_EVM_RPC_URL");
   const networkMode=Deno.env.get("ME_EVM_NETWORK")||"";
-  if(networkMode!=="mainnet")return reply({error:"Causa registry deployment is restricted to ME Network Mainnet. Set ME_EVM_NETWORK=mainnet only after official confirmation."},503);
+  if(networkMode!=="testnet")return reply({error:"Causa hackathon deployment is restricted to ME Network Testnet."},503);
   const chainIdRaw=Deno.env.get("ME_EVM_CHAIN_ID")||"";
-  if(!/^\d+$/.test(chainIdRaw)||!Number.isSafeInteger(Number(chainIdRaw))||Number(chainIdRaw)<=0)return reply({error:"ME_EVM_CHAIN_ID must be set to the confirmed ME Network Mainnet EVM chain ID."},503);
-  const chainId=Number(chainIdRaw);
+  if(chainIdRaw!=="400")return reply({error:"ME_EVM_CHAIN_ID must be exactly 400 for ME Network Testnet."},503);
+  if(rpcUrl!=="http://118.175.0.249:8545")return reply({error:"ME_EVM_RPC_URL does not match the official Testnet RPC configured by Causa."},503);
+  const chainId=400;
   if(!url||!serviceKey||!privateKey||!rpcUrl)return reply({error:"CAUSA wallet or ME Network secrets are missing."},503);
   const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await db.auth.getUser(jwt),user=userData?.user;
@@ -29,7 +30,7 @@ Deno.serve(async req=>{
   if(configError)throw new Error("Could not read CAUSA network configuration.");
   const provider=new JsonRpcProvider(rpcUrl,chainId,{staticNetwork:true});
   const network=await provider.getNetwork();
-  if(Number(network.chainId)!==chainId)return reply({error:"RPC chain ID does not match ME_EVM_CHAIN_ID."},409);
+  if(Number(network.chainId)!==400)return reply({error:"RPC endpoint is not ME Network Testnet (Chain ID 400)."},409);
   if(current?.value){
     const code=await provider.getCode(current.value);
     if(code!=="0x"){
@@ -48,7 +49,7 @@ Deno.serve(async req=>{
   const unitFee=fees.maxFeePerGas||fees.gasPrice;
   if(!unitFee)return reply({error:"ME Network did not return gas pricing."},503);
   const balance=await provider.getBalance(signer.address),required=gas*unitFee;
-  if(balance<required)return reply({error:"CAUSA wallet has insufficient MEC for deployment.",walletAddress:signer.address,balanceWei:balance.toString(),estimatedGas:gas.toString(),estimatedCostWei:required.toString()},402);
+  if(balance<required)return reply({error:"CAUSA Testnet wallet has insufficient test MEC for deployment.",walletAddress:signer.address,balanceWei:balance.toString(),estimatedGas:gas.toString(),estimatedCostWei:required.toString()},402);
   const contract=await factory.deploy();
   const deploymentTx=contract.deploymentTransaction();
   await contract.waitForDeployment();
