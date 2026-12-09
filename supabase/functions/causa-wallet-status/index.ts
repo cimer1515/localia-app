@@ -21,13 +21,13 @@ Deno.serve(async (req: Request) => {
   const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
   const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
   const privateKeyRaw = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
-  let registryAddress = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
+  let registryAddress = "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!registryAddress && supabaseUrl && serviceKey) {
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
-    registryAddress = data?.value || "";
+    registryAddress = data?.value || Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
   }
 
   const missingSecrets = [
