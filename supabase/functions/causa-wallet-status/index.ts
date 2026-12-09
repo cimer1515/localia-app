@@ -21,6 +21,7 @@ Deno.serve(async (req: Request) => {
   const rpcUrl = Deno.env.get("ME_EVM_RPC_URL") || "";
   const expectedChainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
   const expectedChainId = Number(expectedChainIdRaw);
+  const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
   const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -28,6 +29,9 @@ Deno.serve(async (req: Request) => {
   const missingSecrets = [
     !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
     !rpcUrl && "ME_EVM_RPC_URL",
+    networkMode !== "testnet" && "ME_EVM_NETWORK=testnet",
+    expectedChainIdRaw !== "400" && "ME_EVM_CHAIN_ID=400",
+    rpcUrl !== "http://118.175.0.249:8545" && "official ME Testnet RPC",
     (!/^\d+$/.test(expectedChainIdRaw) || !Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) && "ME_EVM_CHAIN_ID",
     !supabaseUrl && "SUPABASE_URL",
     !serviceKey && "SUPABASE_SERVICE_ROLE_KEY"
@@ -40,7 +44,10 @@ Deno.serve(async (req: Request) => {
     const { data: config } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
     const registryAddress = registrySecret || config?.value || "";
     if (!registryAddress) return new Response(JSON.stringify({ ready: false, missingSecrets: ["ME_CAUSA_REGISTRY_ADDRESS (deploy registry first)"] }), { headers });
-    const provider = new JsonRpcProvider(rpcUrl, expectedChainId);
+    if (networkMode !== "testnet" || expectedChainId !== 400 || rpcUrl !== "http://118.175.0.249:8545") {
+      return new Response(JSON.stringify({ ready: false, error: "Causa wallet status is restricted to ME Network Testnet (Chain ID 400)." }), { headers });
+    }
+    const provider = new JsonRpcProvider(rpcUrl, 400, { staticNetwork: true });
     const wallet = new Wallet(privateKey, provider);
     const network = await provider.getNetwork();
     const code = await provider.getCode(registryAddress);
