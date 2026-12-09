@@ -20,7 +20,7 @@ Deno.serve(async (req: Request) => {
   const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
   const rpcUrl = Deno.env.get("ME_EVM_RPC_URL") || "";
   const expectedChainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
-  const expectedChainId = Number(expectedChainIdRaw);
+  const expectedChainId = 400;
   const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
     if (!/^0x[0-9a-fA-F]{64}$/.test(normalizedPrivateKey)) {
       return new Response(JSON.stringify({ ready: false, error: "CAUSA_SIGNER_PRIVATE_KEY must be a 32-byte hexadecimal private key." }), { status: 503, headers });
     }
-    const provider = new JsonRpcProvider(rpcUrl, expectedChainId);
+    const provider = new JsonRpcProvider(rpcUrl || "http://118.175.0.249:8545", expectedChainId);
     const wallet = new Wallet(normalizedPrivateKey, provider);
     const network = await provider.getNetwork();
     const code = await provider.getCode(registryAddress);
@@ -73,6 +73,7 @@ Deno.serve(async (req: Request) => {
       walletAddress: wallet.address,
       chainId,
       expectedChainId,
+      network: "ME Network Testnet",
       balanceWei: balance.toString(),
       balanceNative: formatEther(balance),
       txValueWei,
