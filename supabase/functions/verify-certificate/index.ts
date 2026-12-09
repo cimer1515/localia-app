@@ -84,7 +84,6 @@ Deno.serve(async (request: Request) => {
       fileMimeType: certificate.file_mime_type,
       downloadUrl: signed?.signedUrl || null,
       demoOnly: true,
-      verificationMode: "sha256-only",
       blockchainRegistered,
       blockchain,
       blockchainError,
