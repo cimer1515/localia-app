@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
       : await db.from("causa_certificates").insert(record);
     if (write.error) throw new Error("Could not persist certificate record.");
     await db.from("causa_certificate_audit").insert({
-      certificate_id: certificateId, actor_id: user.id, action: "issue_demo",
+      certificate_id: certificateId, actor_id: user.id, action: "upload",
       new_hash: documentHash, storage_path: storagePath,
       details: { txHash: job.tx_hash, contractTxHash: job.contract_tx_hash, registryAddress, chainId, demo: true },
     });
