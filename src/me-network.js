@@ -10,7 +10,7 @@ const registryAbi = [
   "function revokeCredential(bytes32 credentialId)"
 ];
 
-// Mainnet connection stays disabled until Meta Earth confirms the EVM RPC and numeric chain ID.
+// Causa hackathon integration is restricted to ME Network Testnet (EVM chain ID 400).
 // Wallet connection uses the wallet's EIP-1193 provider; never import keys or request a seed phrase.
 const expectedChainId = getMEChainId(import.meta.env);
 const expectedIssuer = import.meta.env.VITE_ME_ISSUER_WALLET || "";
@@ -59,7 +59,7 @@ async function discoverWalletProvider() {
 
 async function ensureMEChain(provider) {
   const targetId = expectedChainId;
-  if (!Number.isSafeInteger(targetId) || targetId <= 0) throw new Error("La conexión ME Network está pausada hasta configurar el RPC EVM y el Chain ID numérico oficial de Mainnet.");
+  if (!Number.isSafeInteger(targetId) || targetId <= 0) throw new Error("La conexión ME Network requiere ME Network Testnet (EVM chain ID 400).");
   const targetHex = "0x" + targetId.toString(16);
   let current = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
   if (current === targetId) return current;
@@ -68,10 +68,10 @@ async function ensureMEChain(provider) {
     await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: targetHex }] });
   } catch (switchError) {
     if (Number(switchError?.code) !== 4902) {
-      if (Number(switchError?.code) === 4001) throw new Error("Cancelaste el cambio de red en ME Pass. Vuelve a intentarlo cuando esté configurada Mainnet.");
+      if (Number(switchError?.code) === 4001) throw new Error("Cancelaste el cambio de red en ME Pass. Vuelve a intentarlo para conectar ME Network Testnet.");
       throw new Error(switchError?.message || "No se pudo cambiar a la red ME Network.");
     }
-    throw new Error("ME Network Mainnet todavía no está añadida en ME Pass. CAUSA no añadirá redes con parámetros no confirmados.");
+    throw new Error("ME Network Testnet (Chain ID 400) todavía no está añadida en ME Pass. Añade la red Testnet oficial y vuelve a intentarlo.");
   }
   current = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
   if (current !== targetId) throw new Error("La wallet no quedó conectada a la red ME Network esperada.");
@@ -121,7 +121,7 @@ export async function restoreMEWalletConnection() {
 }
 
 export async function connectMEWallet() {
-  if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) throw new Error("La conexión ME Pass está desactivada hasta confirmar y configurar el RPC y Chain ID EVM de Mainnet.");
+  if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) throw new Error("La conexión ME Pass está limitada a ME Network Testnet (EVM Chain ID 400).");
   if (walletProvider && connectedAddress) {
     const existing = await walletProvider.request({ method: "eth_accounts" });
     if (existing?.[0] && existing[0].toLowerCase() === connectedAddress.toLowerCase()) {
