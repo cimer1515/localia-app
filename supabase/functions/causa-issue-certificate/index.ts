@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     const { data: registryConfig, error: registryConfigError } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
     if (registryConfigError) throw new Error("Could not read CAUSA network configuration.");
     let registryAddress = registryConfig?.value || registrySecret;
-    if (!registryAddress) return reply({ error: "CAUSA registry has not been deployed. Use the admin deployment action first." }, 503);
+    
     const { data: userData, error: userError } = await db.auth.getUser(jwt);
     const user = userData?.user;
     if (userError || !user) return reply({ error: "Session invalid or expired." }, 401);
@@ -89,8 +89,7 @@ Deno.serve(async (req) => {
     if (Number(network.chainId) !== chainId) return reply({ error: "RPC chain ID does not match configured ME Network." }, 409);
     const signer = new Wallet(privateKey.startsWith("0x") ? privateKey : "0x" + privateKey, provider);
     const issuer = signer.address.toLowerCase();
-    const registry = new Contract(registryAddress, ABI, signer);
-    const code = await provider.getCode(registryAddress);
+    let code = registryAddress ? await provider.getCode(registryAddress) : "0x";
     if (code === "0x") {
       const deployResponse = await fetch(supabaseUrl + "/functions/v1/causa-deploy-registry", {
         method: "POST",
@@ -102,7 +101,10 @@ Deno.serve(async (req) => {
         return reply({ error: deployData.error || "Could not deploy the CAUSA registry on ME Hub Mainnet.", deployment: deployData }, deployResponse.status || 503);
       }
       registryAddress = deployData.registryAddress;
+      code = await provider.getCode(registryAddress);
+      if (code === "0x") return reply({ error: "The deployed registry has no bytecode on ME Hub Mainnet." }, 503);
     }
+    const registry = new Contract(registryAddress, ABI, signer);
 
     let { data: job, error: jobReadError } = await db.from("causa_issuance_jobs").select("*").eq("certificate_id", certificateId).maybeSingle();
     if (jobReadError) throw new Error("Could not read issuance job.");
