@@ -31,7 +31,8 @@ Therefore compile and deploy `contracts/CausaCredentialRegistry.sol`. Do not dep
 - Initial self-transfer value is zero; gas is still required and paid in test MEC.
 - Never put PDF contents or personal data on-chain.
 - Do not change the existing certificate approval/PDF/QR flow.
-- No Supabase runtime changes or Netlify deploys are part of this branch.
+- Supabase Edge Functions `causa-wallet-status`, `causa-issue-certificate`, and `causa-deploy-registry` are deployed in Testnet-only mode. Secrets are not yet configured; the contract is not yet deployed.
+- No Netlify builds or deployments were performed.
 - Do not use Mainnet values in this Testnet configuration.
 
 ## Validation sequence
