@@ -1,28 +1,27 @@
-# Configurar la wallet emisora de Causa
+# CAUSA — Wallet setup for ME Hub Mainnet
 
-Causa usa una wallet de servicio separada de la wallet personal de quien usa la app. La clave privada se guarda exclusivamente como secreto de Supabase Edge Functions; no debe aparecer en el frontend, Netlify, GitHub, capturas ni mensajes.
+CAUSA uses a dedicated EVM-derived subaccount from ME Pass. The backend derives the EVM address from the private key stored in Supabase; do not use the Cosmos `me1...` address for EVM RPC calls.
 
-## Secretos requeridos en Supabase
+## Mainnet values
 
-Supabase Dashboard → proyecto Causa → Edge Functions → Secrets:
+- RPC: `https://hub-json-rpc.me-network.me`
+- EVM Chain ID: `2404` / `0x964`
+- Network: `mainnet`
+- Gas token: MEC
+- Explorer: `https://explorer.mec.me/en-US/`
 
-- `CAUSA_SIGNER_PRIVATE_KEY`: clave privada de la wallet de servicio (hexadecimal, con o sin prefijo `0x`).
-- `ME_EVM_RPC_URL`: RPC HTTPS de ME Network para la red objetivo.
-- `ME_EVM_CHAIN_ID`: chain ID exacto de la red; actualmente el código base usa 400 como configuración de testnet, debe confirmarse con el RPC.
-- `ME_CAUSA_REGISTRY_ADDRESS`: dirección del contrato de registro de Causa.
-- `ME_TX_VALUE_WEI`: valor en wei para la transferencia de registro; actualmente `1000000000000` (0.000001 de moneda nativa si tiene 18 decimales).
+## Supabase Edge Function Secrets
 
-No usar la clave de una wallet con fondos personales. Confirmar que la dirección derivada de la clave sea la wallet emisora prevista y que esté autorizada en el contrato.
+Set these values in Supabase Dashboard → Project → Edge Functions → Secrets:
 
-## Comprobación de solo lectura
+- `ME_EVM_RPC_URL` = `https://hub-json-rpc.me-network.me`
+- `ME_EVM_CHAIN_ID` = `2404`
+- `ME_EVM_NETWORK` = `mainnet`
+- `CAUSA_SIGNER_PRIVATE_KEY` = EVM private key for CAUSA's ME Pass ETH-derived subaccount
+- `ME_TX_VALUE_WEI` = `1000000000000` (0.000001 MEC; transaction gas is separate)
 
-La Edge Function `causa-wallet-status` está desplegada y solo comprueba configuración, dirección pública, saldo, chain ID y autorización del emisor. Nunca firma ni envía transacciones.
+Never paste the private key into chat, GitHub, Netlify, frontend environment variables, or local storage.
 
-URL:
-`https://ihyvsyeltdkonepihelz.supabase.co/functions/v1/causa-wallet-status`
+The first approved certificate automatically deploys the registry contract if needed. Supabase saves its address in `causa_network_config`; do not manually set a Testnet contract address.
 
-Después de configurar los secretos, abrir esa URL. `ready: true` indica que la wallet y el contrato están configurados y que el emisor está autorizado. Si muestra `missingSecrets`, configurar los secretos indicados. Si `authorizedIssuer` es `false`, autorizar la wallet emisora desde el propietario del contrato.
-
-## Seguridad y estado
-
-La función de estado es pública pero de solo lectura; no acepta claves ni órdenes de transacción. La emisión automática aún requiere integrar autenticación de usuarios y un proceso de emisión idempotente que valide un certificado aprobado antes de firmar. No activar el envío de transacciones hasta completar esa protección.
+Only a user authenticated in Supabase Auth and listed in `causa_admins` can issue certificates. Sign in at `/admin.html` before returning to the demo page; the browser session is shared on the same site.
