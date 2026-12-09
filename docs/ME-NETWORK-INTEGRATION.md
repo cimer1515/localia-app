@@ -1,45 +1,48 @@
-# CAUSA + ME Network: integración técnica
+# CAUSA + ME Hub Mainnet
 
-## Decisión de arquitectura (noviembre de 2026)
+## Network configuration
 
-La documentación oficial de Meta Earth indica que ME Network mainnet es compatible con EVM desde el 15 de septiembre de 2026. Meta Earth también publica el paquete oficial `meta-earth-js-sdk`, que funciona en navegador y Node.js y documenta operaciones de contratos EVM.
+CAUSA uses **ME Hub Mainnet**, not Testnet.
 
-CAUSA usará este camino para el prototipo:
+- EVM RPC: `https://hub-json-rpc.me-network.me`
+- EVM Chain ID: `2404` (`0x964`)
+- Native gas token: MEC
+- Explorer: `https://explorer.mec.me/en-US/`
+- Transaction URL: `https://explorer.mec.me/en-US/transactions/<transaction-hash>`
 
-- **Web UI:** JavaScript (Vite actualmente). JavaScript/TypeScript es válido para la aplicación cliente y puede usar el SDK oficial.
-- **Smart contract:** Solidity para la EVM de ME Network.
-- **Interacción actual:** `ethers.js` + wallet EVM inyectada (EIP-1193) para que el usuario firme desde su wallet; es compatible con la EVM de ME Network. El SDK oficial `meta-earth-js-sdk` también existe, pero las operaciones EVM mainnet requieren `evmRpcUrl` y `evmChainId` explícitos.
-- **Documentos:** archivos y datos personales fuera de la blockchain. Guardar solo hashes, IDs opacos y metadatos mínimos.
-- **Objetivo HARBOR:** registrar las constancias demo aprobadas en ME Network mainnet, después de confirmar el endpoint EVM oficial y chain ID numérico. No usar Polygon ni otra cadena.
+The Cosmos/Hub chain identifier `me-chain` is not the numeric EVM chain ID. The app and backend must use EVM Chain ID 2404.
 
-## Contrato inicial
+## Architecture
 
-`contracts/CausaCredentialRegistry.sol` permite:
-1. Autorizar direcciones de emisores.
-2. Registrar un ID opaco y el hash de un documento.
-3. Verificar hash, emisor, fecha y estado.
-4. Revocar credenciales.
+- Certificate PDF and personal/business data stay in private Supabase Storage and database records.
+- CAUSA calculates SHA-256 from the final PDF bytes.
+- A Supabase Edge Function signs transactions with the CAUSA server-side EVM key.
+- The first approved certificate triggers automatic deployment of `CausaCredentialRegistry` if no valid Mainnet contract exists.
+- The same CAUSA signer is the registry owner and authorized issuer.
+- The backend registers an opaque credential ID and the PDF SHA-256, waits for confirmation, verifies contract state, then stores the transaction hash and registry address in Supabase.
+- QR verification recalculates the stored PDF hash and checks the on-chain registry record on ME Hub Mainnet.
 
-El contrato NO convierte un documento en permiso oficial. Solo registra integridad y estado de una credencial. La validez institucional depende de la entidad emisora y su autorización.
+## Security
 
-## Configuración de red
+- `CAUSA_SIGNER_PRIVATE_KEY` must exist only in Supabase Edge Function Secrets. Never put it in GitHub, local frontend variables, Netlify, browser storage, or client code.
+- Only an authenticated account present in `causa_admins` may trigger certificate issuance.
+- Only SHA-256 and an opaque credential ID are written on-chain. Do not write personal data or PDF contents to the blockchain.
+- The demo entity approval remains a simulation. A Mainnet record proves document integrity and issuance metadata, not that a public authority issued a legal permit.
 
-La documentación oficial de ME indica que mainnet es EVM-compatible (anuncio del 15-09-2026). La guía oficial de ME Hub documenta el chain ID Hub como `me-chain`, pero ese valor es el identificador Cosmos/Hub y **no debe colocarse como chain ID numérico EVM**. Además, el anuncio de actualización V2.0.16 indicó que el EVM Chain ID se ajustó.
+## Required Supabase secrets
 
-La documentación pública consultada no permite confirmar de forma segura el RPC EVM mainnet ni el chain ID numérico actual. Solicitar ambos al equipo oficial (devsupport@mec.me) o al canal técnico de HARBOR. El SDK oficial señala expresamente que las operaciones EVM mainnet requieren configurar `evmRpcUrl` y `evmChainId`.
+```
+ME_EVM_RPC_URL=https://hub-json-rpc.me-network.me
+ME_EVM_CHAIN_ID=2404
+ME_EVM_NETWORK=mainnet
+CAUSA_SIGNER_PRIVATE_KEY=<private EVM key stored only in Supabase>
+ME_TX_VALUE_WEI=1000000000000
+```
 
-La app no activa el registro hasta que `VITE_ME_EVM_CHAIN_ID` y `VITE_CAUSA_REGISTRY_ADDRESS` estén configurados. El deploy local requiere `ME_EVM_RPC_URL`, `ME_EVM_CHAIN_ID` y una clave de despliegue guardada únicamente en `.env`. Un sitio HTTPS necesita RPC HTTPS si se consulta directamente desde el navegador.
+The registry address is stored in `causa_network_config` after automatic deployment; it is not a frontend build variable or a manually pasted value.
 
-## Flujo implementado en CAUSA\n\nCuando el expediente demo pasa a `issued`, el panel permite conectar la wallet y registrar cada constancia. La app crea un ID opaco, envía `registerCredential(id, hash)` al contrato y guarda tx hash, chain ID y address emisora dentro del expediente cifrado. El QR se actualiza con esos datos. Cada transacción requiere aprobación de la wallet y gas. El contrato autoriza al deployer; otra wallet debe ser autorizada por el owner.\n\n## Seguridad
+## Deployment and operational status
 
-- Nunca guardar frases semilla ni claves privadas en el frontend, repositorio, Netlify variables públicas o localStorage.
-- No subir certificados completos, nombres, números de identificación, direcciones ni otros datos personales a la blockchain.
-- Calcular el hash de un archivo normalizado fuera de la cadena y verificarlo localmente al consultar.
-- Usar wallet del usuario o un backend seguro para firmar; no incrustar claves de administrador.
-- Probar el contrato, revisar permisos y confirmar el procedimiento de revocación antes de producción.
+The wallet-status function is read-only. Certificate issuance performs deployment (only if needed), registration, receipt confirmation, and persistence. Mainnet transactions consume real MEC for gas. Before issuing the first certificate, the CAUSA wallet must have enough MEC for contract deployment and both registration transactions.
 
-## Fuentes oficiales
-
-- ME Developer Center: https://www.mec.me/en-US/developer-center\n- ME EVM compatibility: https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys\n- ME SDK official repository: https://github.com/openmetaearth/meta-earth-js-sdk\n- Contacto técnico: devsupport@mec.me
-- EVM compatibility announcement (2026-09-15): https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys
-- Meta Earth JS SDK: https://github.com/openmetaearth/meta-earth-js-sdk
+The current working certificate/PDF generation flow is kept separate from the chain interaction: blockchain registration occurs in the secured server-side save step after the approved PDF and its SHA-256 are ready.
