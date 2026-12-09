@@ -46,9 +46,10 @@ Deno.serve(async (req) => {
     const rpcUrl = Deno.env.get("ME_EVM_RPC_URL");
     const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID");
     if (!chainIdRaw || !/^\d+$/.test(chainIdRaw) || !Number.isSafeInteger(Number(chainIdRaw)) || Number(chainIdRaw) <= 0) {
-      return reply({ error: "ME_EVM_CHAIN_ID must be set to the confirmed ME Network Mainnet EVM chain ID." }, 503);
+      return reply({ error: "ME_EVM_CHAIN_ID must be configured as 400 for ME Network Testnet." }, 503);
     }
     const chainId = Number(chainIdRaw);
+    if (chainId !== 400) return reply({ error: "Causa hackathon certificate issuance is restricted to ME Network Testnet (EVM chain ID 400)." }, 503);
     const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
     const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
     if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
