@@ -40,8 +40,12 @@ Deno.serve(async (req: Request) => {
     const { data: config } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
     const registryAddress = registrySecret || config?.value || "";
     if (!registryAddress) return new Response(JSON.stringify({ ready: false, missingSecrets: ["ME_CAUSA_REGISTRY_ADDRESS (deploy registry first)"] }), { headers });
+    const normalizedPrivateKey = privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`;
+    if (!/^0x[0-9a-fA-F]{64}$/.test(normalizedPrivateKey)) {
+      return new Response(JSON.stringify({ ready: false, error: "CAUSA_SIGNER_PRIVATE_KEY must be a 32-byte hexadecimal private key." }), { status: 503, headers });
+    }
     const provider = new JsonRpcProvider(rpcUrl, expectedChainId);
-    const wallet = new Wallet(privateKey, provider);
+    const wallet = new Wallet(normalizedPrivateKey, provider);
     const network = await provider.getNetwork();
     const code = await provider.getCode(registryAddress);
     const balance = await provider.getBalance(wallet.address);
