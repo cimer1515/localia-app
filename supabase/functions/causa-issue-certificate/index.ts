@@ -44,11 +44,12 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY");
     const rpcUrl = Deno.env.get("ME_EVM_RPC_URL");
-    const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID");
-    if (!chainIdRaw || !/^\d+$/.test(chainIdRaw) || !Number.isSafeInteger(Number(chainIdRaw)) || Number(chainIdRaw) <= 0) {
-      return reply({ error: "ME_EVM_CHAIN_ID must be set to the confirmed ME Network Mainnet EVM chain ID." }, 503);
+    const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
+    const chainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
+    if (networkMode !== "testnet" || chainIdRaw !== "400" || rpcUrl !== "http://118.175.0.249:8545") {
+      return reply({ error: "Causa certificate registration is restricted to the official ME Network Testnet configuration (Chain ID 400)." }, 503);
     }
-    const chainId = Number(chainIdRaw);
+    const chainId = 400;
     const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
     const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
     if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
