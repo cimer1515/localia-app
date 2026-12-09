@@ -50,12 +50,12 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>03</span><div><h2>Distribución del local y señalética</h2><p>Selecciona las áreas que existen. Toca las celdas del plano para colocar o mover cada área.</p></div></div>
 <div class="plan-editor"><label class="demo-field"><span>Área o elemento que vas a dibujar</span><select id="area-tool">${areas.map(a=>'<option>'+esc(a)+'</option>').join("")}<option value="__ERASE__">Borrar área</option></select></label><p class="plan-help">Toca y arrastra sobre los cuadritos para formar un rectángulo. En el celular, mantén presionado y desliza.</p><div id="area-grid" class="area-grid" aria-label="Plano cuadriculado interactivo"></div><div class="plan-legend"><span>🟦 Área seleccionada</span><span>🟩 Ruta de circulación sugerida</span><span>🟥 Señalética referencial</span></div><div class="plan-image-panel"><h3>Imagen de distribución y seguridad</h3><p>CAUSA propone ubicación de señales, extintor y botiquín según las áreas marcadas.</p><div id="plan-image"></div><button type="button" class="demo-btn primary" id="download-plan">Descargar imagen del plano (PNG)</button></div></div>
 <label class="demo-field wide"><span>Describe entradas, flujo, adaptaciones o señalética requerida *</span><textarea name="planNotes" rows="3" required>${esc(state.planNotes)}</textarea></label><p class="plan-caution">Croquis ilustrativo de preparación. No es un plano técnico ni reemplaza la revisión profesional.</p></section>
-<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás guardar el PDF en Supabase, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
+<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás registrar el PDF en ME Hub Mainnet, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
 <section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
 <section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
 <section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y descarga de PDF</h2><p>Cuando la entidad demo apruebe el expediente, podrás guardar cada PDF en Supabase y descargarlo desde esta misma sección.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
 </form>
-<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 en modo de prueba · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
+<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 · ME Hub Mainnet · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
 bind();drawGrid();updatePreview();renderStatus();renderReviewer();renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
@@ -158,7 +158,9 @@ async function createCertificatePdf(type,certificateData){
 async function savePendingIssue(id){
  const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe un certificado pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- setNotice("Conectando con Supabase para guardar el PDF y su SHA-256…");
+ const {data:sessionData}=await supabase.auth.getSession();
+ if(!sessionData?.session)throw new Error("Inicia sesión como administrador en /admin.html y vuelve a esta pantalla. La sesión se conserva en este navegador.");
+ setNotice("CAUSA está firmando y registrando el SHA-256 en ME Hub Mainnet…");
  const {data,error}=await supabase.functions.invoke("register-certificate",{body:{
   certificateId:pending.certificateId,
   documentHash:pending.documentHash,
@@ -171,9 +173,9 @@ async function savePendingIssue(id){
   throw new Error(message);
  }
  if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento del certificado.");
- state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath};
+ state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath,blockchainRegistered:Boolean(data.blockchainRegistered),contractTxHash:data.contractTxHash,registryAddress:data.registryAddress,chainId:data.chainId,issuerWallet:data.issuerWallet};
  delete state.pendingIssues[id];save();
- setNotice("Confirmado: PDF y SHA-256 guardados en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
+ setNotice("Confirmado: PDF guardado en Supabase y SHA-256 registrado en ME Hub Mainnet. El QR permite verificar ambos.");
 }
 
 function downloadPdfBase64(pdfBase64,certificateId){
@@ -240,7 +242,7 @@ async function renderApproved(){
   }else{
    actions='<button type="button" class="demo-btn primary" data-generate-pdf>Generar PDF</button><button type="button" class="demo-btn" data-download-pdf disabled>Descargar PDF</button><button type="button" class="demo-btn" data-save-supabase disabled>Guardar PDF en Supabase</button>';
   }
-  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small><small>Registro blockchain: ME Hub Mainnet</small><code>'+esc(issued.contractTxHash||"")+'</code></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
   target.appendChild(card);
   const generate=card.querySelector("[data-generate-pdf]");
   if(generate)generate.addEventListener("click",()=>issueDemoCertificate(t,id));
