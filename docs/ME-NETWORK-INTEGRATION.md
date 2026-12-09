@@ -8,7 +8,7 @@ The official Meta Earth JS SDK publishes:
 - EVM Chain ID: `400`
 - Network: `TestNet`
 
-Mainnet is deliberately not configured in this hackathon branch.
+The hackathon configuration is exclusively Testnet.
 
 ## Causa architecture
 - The certificate PDF and personal data remain off-chain in the existing Causa/Supabase flow.
@@ -33,7 +33,7 @@ Therefore compile and deploy `contracts/CausaCredentialRegistry.sol`. Do not dep
 - Do not change the existing certificate approval/PDF/QR flow.
 - Supabase Edge Functions `causa-wallet-status`, `causa-issue-certificate`, and `causa-deploy-registry` are deployed in Testnet-only mode. Secrets are not yet configured; the contract is not yet deployed.
 - No Netlify builds or deployments were performed.
-- Do not use Mainnet values in this Testnet configuration.
+- Do not mix RPC endpoints or chain IDs from other networks into this Testnet configuration.
 
 ## Validation sequence
 1. Compile and inspect the exact registry artifact.
