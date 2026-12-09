@@ -8,7 +8,7 @@ if (process.env.ME_CONFIRM_TESTNET_DEPLOY !== "YES") throw new Error("Testnet de
 const rpcUrl = process.env.ME_EVM_RPC_URL;
 const privateKey = process.env.ME_DEPLOYER_PRIVATE_KEY;
 const chainIdSetting = process.env.ME_EVM_CHAIN_ID;
-if (!chainIdSetting || !/^\\d+$/.test(chainIdSetting) || Number(chainIdSetting) !== 400) {
+if (!chainIdSetting || !/^\d+$/.test(chainIdSetting) || Number(chainIdSetting) !== 400) {
   throw new Error("ME_EVM_CHAIN_ID must be exactly 400 for ME Network Testnet.");
 }
 if (rpcUrl !== "http://118.175.0.249:8545" || !privateKey) {
