@@ -1,115 +1,35 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-function decodeBase64(value: string): Uint8Array {
-  const clean = value.replace(/^data:application\/pdf;base64,/, "");
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-
-  let storagePath: string | null = null;
-  let db: ReturnType<typeof createClient> | null = null;
-  try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !serviceRoleKey) return json({ error: "Supabase server configuration is incomplete." }, 503);
-
-    const body = await request.json();
-    const { certificateId, documentHash, certificatePdfBase64, certificateData } = body ?? {};
-    if (typeof certificateId !== "string" || !/^[A-Za-z0-9_-]{20,160}$/.test(certificateId)) {
-      return json({ error: "Invalid certificate ID." }, 400);
-    }
-    if (typeof documentHash !== "string" || !/^[a-f0-9]{64}$/.test(documentHash)) {
-      return json({ error: "Invalid SHA-256 hash." }, 400);
-    }
-    if (typeof certificatePdfBase64 !== "string" || certificatePdfBase64.length > 1500000) {
-      return json({ error: "Invalid PDF payload or file too large." }, 413);
-    }
-    if (!certificateData || typeof certificateData !== "object" || Array.isArray(certificateData) ||
-        certificateData.approvalMode !== "demo" || certificateData.status !== "DEMO_APPROVED") {
-      return json({ error: "Only explicitly demo-approved certificates can be stored in test mode." }, 400);
-    }
-
-    const bytes = decodeBase64(certificatePdfBase64);
-    if (bytes.length < 100 || bytes.length > 1000000 ||
-        new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
-      return json({ error: "Invalid PDF or PDF exceeds the 1 MB test limit." }, 413);
-    }
-    const calculatedHash = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
-    if (calculatedHash !== documentHash) return json({ error: "The PDF SHA-256 does not match the supplied hash." }, 400);
-
-    db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: existing, error: lookupError } = await db
-      .from("causa_certificates").select("certificate_id")
-      .eq("certificate_id", certificateId).maybeSingle();
-    if (lookupError) throw new Error("Could not check the certificate ID.");
-    if (existing) return json({ error: "Certificate ID is already registered." }, 409);
-
-    storagePath = `demo/${certificateId}/v1.pdf`;
-    const { error: uploadError } = await db.storage.from("causa-certificates").upload(
-      storagePath,
-      new Blob([bytes], { type: "application/pdf" }),
-      { upsert: false, contentType: "application/pdf", cacheControl: "3600" }
-    );
-    if (uploadError) throw new Error("PDF storage failed: " + uploadError.message);
-
-    const { error: insertError } = await db.from("causa_certificates").insert({
-      certificate_id: certificateId,
-      document_hash: documentHash,
-      tx_hash: null,
-      contract_tx_hash: null,
-      credential_id: null,
-      registry_address: null,
-      chain_id: null,
-      issuer_wallet: null,
-      storage_path: storagePath,
-      status: "demo",
-      certificate_data: { ...certificateData, verificationMode: "sha256-only" },
-      file_mime_type: "application/pdf",
-      version: 1
-    });
-    if (insertError) {
-      await db.storage.from("causa-certificates").remove([storagePath]);
-      storagePath = null;
-      throw new Error("Certificate metadata could not be saved.");
-    }
-
-    const { error: auditError } = await db.from("causa_certificate_audit").insert({
-      certificate_id: certificateId,
-      action: "upload",
-      new_hash: documentHash,
-      storage_path: storagePath,
-      details: { operation: "demo-pdf-sha256-only", verificationMode: "sha256-only", fileMimeType: "application/pdf" }
-    });
-    if (auditError) console.error("Certificate audit insert failed:", certificateId);
-
-    return json({
-      stored: true,
-      certificateId,
-      documentHash,
-      storagePath,
-      fileMimeType: "application/pdf",
-      verificationMode: "sha256-only",
-      blockchainRegistered: false
-    });
-  } catch (error) {
-    console.error("register-certificate:", error instanceof Error ? error.message : "unknown");
-    return json({ error: error instanceof Error ? error.message : "Certificate storage failed." }, 400);
-  }
+import { createClient } from "npm:@supabase/supabase-js@2.57.0";
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return reply({error:"Method not allowed."},405);
+ try{
+  const authorization=req.headers.get("Authorization")||"",jwt=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+  if(!jwt)return reply({error:"Inicia sesión con la cuenta administradora de CAUSA antes de registrar el certificado."},401);
+  const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!serviceKey)return reply({error:"Supabase server configuration is incomplete."},503);
+  const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:ud,error:ue}=await db.auth.getUser(jwt),user=ud?.user;
+  if(ue||!user)return reply({error:"La sesión de CAUSA expiró. Inicia sesión de nuevo en el panel administrador."},401);
+  const {data:admin,error:ae}=await db.from("causa_admins").select("user_id").eq("user_id",user.id).maybeSingle();
+  if(ae)throw new Error("Could not verify CAUSA administrator.");
+  if(!admin)return reply({error:"Esta cuenta no tiene permisos de administración de CAUSA."},403);
+  const body=await req.json();
+  if(typeof body?.certificateId!=="string"||typeof body?.documentHash!=="string"||
+     typeof body?.certificatePdfBase64!=="string"||!body?.certificateData||
+     body.certificateData.approvalMode!=="demo"||body.certificateData.status!=="DEMO_APPROVED")
+    return reply({error:"Solo se registran certificados aprobados por la entidad de demostración."},400);
+  const response=await fetch(url+"/functions/v1/causa-issue-certificate",{
+    method:"POST",
+    headers:{"Authorization":"Bearer "+jwt,"apikey":serviceKey,"Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  });
+  const result=await response.json().catch(()=>({error:"Respuesta inválida del servicio de emisión."}));
+  if(!response.ok||!result.issued)return reply({error:result.error||"No se pudo registrar el certificado en ME Hub Mainnet.",details:result},response.status||400);
+  return reply({stored:true,blockchainRegistered:true,certificateId:result.certificateId,documentHash:result.documentHash,
+    storagePath:result.storagePath,txHash:result.txHash||null,contractTxHash:result.contractTxHash,
+    registryAddress:result.registryAddress,credentialId:result.credentialId,chainId:2404,issuerWallet:result.issuerWallet,
+    alreadyIssued:Boolean(result.alreadyIssued),verificationMode:"ME Hub Mainnet · SHA-256 Registry"});
+ }catch(e){console.error("register-certificate",e instanceof Error?e.message:"unknown");return reply({error:e instanceof Error?e.message:"Certificate registration failed."},400);}
 });
