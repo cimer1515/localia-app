@@ -2,21 +2,16 @@ import "dotenv/config";
 import fs from "node:fs";
 import { JsonRpcProvider, Wallet, ContractFactory } from "ethers";
 
-const networkMode = process.env.ME_EVM_NETWORK;
-if (networkMode !== "mainnet") throw new Error("Causa is configured for ME Network Mainnet only. Set ME_EVM_NETWORK=mainnet after Meta Earth confirms the official EVM endpoint and chain ID.");
-if (process.env.ME_CONFIRM_MAINNET_DEPLOY !== "YES") throw new Error("Mainnet deployment blocked. Set ME_CONFIRM_MAINNET_DEPLOY=YES only after verifying the official ME Mainnet RPC, EVM chain ID, deployer wallet and gas.");
-const rpcUrl = process.env.ME_EVM_RPC_URL;
+const networkMode = process.env.ME_EVM_NETWORK || "testnet";
+if (networkMode !== "testnet") throw new Error("Causa hackathon deployments are restricted to ME Network Testnet.");
+const rpcUrl = process.env.ME_EVM_RPC_URL || "http://118.175.0.249:8545";
 const privateKey = process.env.ME_DEPLOYER_PRIVATE_KEY;
-const chainIdSetting = process.env.ME_EVM_CHAIN_ID;
-if (!chainIdSetting || !/^\d+$/.test(chainIdSetting)) {
-  throw new Error("Set ME_EVM_CHAIN_ID to the confirmed numeric ME Network Mainnet EVM chain ID.");
+const expectedChainId = 400;
+if (process.env.ME_EVM_CHAIN_ID && process.env.ME_EVM_CHAIN_ID !== "400") {
+  throw new Error("ME_EVM_CHAIN_ID must be 400 for ME Network Testnet.");
 }
-const expectedChainId = Number(chainIdSetting);
-if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) {
-  throw new Error("ME_EVM_CHAIN_ID must be a positive safe integer.");
-}
-if (!rpcUrl || !privateKey) {
-  throw new Error("Set ME_EVM_RPC_URL and ME_DEPLOYER_PRIVATE_KEY in your local .env file.");
+if (!privateKey) {
+  throw new Error("Set ME_DEPLOYER_PRIVATE_KEY in your local .env file. Never commit or share it.");
 }
 if (!fs.existsSync("artifacts/CausaCredentialRegistry.json")) {
   throw new Error("Run npm run compile:contract first.");
@@ -25,13 +20,13 @@ const artifact = JSON.parse(fs.readFileSync("artifacts/CausaCredentialRegistry.j
 const provider = new JsonRpcProvider(rpcUrl, expectedChainId, { staticNetwork: true });
 const network = await provider.getNetwork();
 if (Number(network.chainId) !== expectedChainId) {
-  throw new Error(`RPC chainId ${network.chainId} does not match configured ME_EVM_CHAIN_ID ${expectedChainId}.`);
+  throw new Error(`RPC chainId ${network.chainId} does not match ME Network Testnet chain ID 400.`);
 }
-const wallet = new Wallet(privateKey, provider);
-console.log("Deploying from:", wallet.address, "chainId:", network.chainId.toString());
+const wallet = new Wallet(privateKey.startsWith("0x") ? privateKey : "0x" + privateKey, provider);
+console.log("Deploying CausaCredentialRegistry to ME Network Testnet from:", wallet.address);
 const factory = new ContractFactory(artifact.abi, artifact.bytecode, wallet);
 const contract = await factory.deploy();
 await contract.waitForDeployment();
 console.log("CausaCredentialRegistry:", await contract.getAddress());
 console.log("Deployment transaction:", contract.deploymentTransaction()?.hash);
-console.log("Add this address to ME_CAUSA_REGISTRY_ADDRESS / VITE_CAUSA_REGISTRY_ADDRESS only after verifying the deployment.");
+console.log("Save the verified address in ME_CAUSA_REGISTRY_ADDRESS / VITE_CAUSA_REGISTRY_ADDRESS.");
