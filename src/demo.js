@@ -233,7 +233,7 @@ async function renderApproved(){
   const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
   const title=t.title.replace("Formato demo · ","Constancia demo · ");
   const qrPreview=issued?await QRCode.toDataURL(createCertificateVerificationUrl(issued.certificateId),{width:180,margin:1}):"";
-  const statusText=issued?"PDF guardado en Supabase.":pending?"PDF generado. Pendiente de guardar en Supabase.":"Genera el PDF para habilitar las acciones independientes.";
+  const statusText=issued?(issued.blockchainRegistered?"PDF guardado y registro confirmado en ME Hub Mainnet.":"PDF guardado en Supabase.") :pending?"PDF generado. Pendiente de registrar en Mainnet.":"Genera el PDF para habilitar las acciones independientes.";
   let actions="";
   if(issued){
    actions='<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>';
