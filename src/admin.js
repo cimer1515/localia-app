@@ -1,5 +1,5 @@
 import { supabase } from "./supabase.js";
-import { connectMEWallet, registerHashSelfTransfer, registerDocumentHash, createCredentialId } from "./me-network.js";
+
 
 const $=id=>document.getElementById(id);
 let selectedPdfBase64="";
@@ -48,31 +48,25 @@ $("cert-file").addEventListener("change",async()=>{
  const file=$("cert-file").files?.[0];selectedPdfBase64="";selectedHash="";
  if(!file){$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";return;}
  if((file.type&&file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))||file.size>1000000){$("hash-preview").textContent="Selecciona un PDF válido de máximo 1 MB.";return;}
- try{const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw new Error("El archivo no tiene una cabecera PDF válida.");selectedHash=await sha256(bytes);selectedPdfBase64=bytesToBase64(bytes);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. Confirma en ME Pass una transacción de 0.000001 ME con esta huella.";}
+ try{const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw new Error("El archivo no tiene una cabecera PDF válida.");selectedHash=await sha256(bytes);selectedPdfBase64=bytesToBase64(bytes);$("hash-preview").textContent="SHA-256: "+selectedHash+"\nTamaño: "+file.size+" bytes. CAUSA lo registrará automáticamente en ME Hub Mainnet.";}
  catch(err){selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="PDF inválido: "+err.message;}
 });
 $("upload-form").addEventListener("submit",async e=>{
  e.preventDefault();
- const certificateId=$("cert-id").value.trim(),mode=$("mode").value;
+ const certificateId=$("cert-id").value.trim();
  if(!/^[A-Za-z0-9_-]{20,160}$/.test(certificateId)){setStatus("El ID debe tener entre 20 y 160 caracteres (letras, números, _ o -).","error");return;}
  if(!selectedPdfBase64||!selectedHash){setStatus("Selecciona un PDF válido.","error");return;}
  const button=$("save-certificate");button.disabled=true;
  try{
-  setStatus("Conectando wallet ME Pass…");
-  const wallet=await connectMEWallet();
-  if(!wallet?.address)throw new Error("No se obtuvo la dirección de la wallet.");
-  setStatus("Confirma en ME Pass la transacción de 0.000001 ME a tu misma wallet. El gas se cobra aparte.");
-  const tx=await registerHashSelfTransfer(selectedHash);
-  setStatus("Primera transacción confirmada. Confirma en ME Pass la llamada al contrato CAUSA (gas adicional).");
-  const credentialId=createCredentialId(),contractReceipt=await registerDocumentHash(credentialId,"0x"+selectedHash);
-  if(!contractReceipt||contractReceipt.status!==1)throw new Error("El contrato CAUSA no confirmó el registro.");
-  setStatus("Ambas transacciones confirmadas. Guardando el PDF privado y el historial…");
   const certificateData={certificateId,certificateType:"PDF de demostración cargado por administrador",businessName:"Documento CAUSA",issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};
-  const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData,txHash:tx.hash,contractTxHash:contractReceipt.hash,credentialId,registryAddress:import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS,chainId:tx.chainId,issuerWallet:tx.address});
-  setStatus("Certificado "+(mode==="update"?"actualizado":"subido")+" correctamente. Versión "+data.version+". TX: "+tx.hash,"ok");
+  setStatus("CAUSA está firmando y registrando el SHA-256 en ME Hub Mainnet…");
+  const {data,error}=await supabase.functions.invoke("register-certificate",{body:{certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData}});
+  if(error){let message=error.message||"No se pudo registrar el certificado.";try{const response=error.context;if(response&&typeof response.clone==="function"){const detail=await response.clone().json();if(detail?.error)message=detail.error;}}catch{}throw new Error(message);}
+  if(!data?.stored||!data?.blockchainRegistered)throw new Error(data?.error||"No se confirmó el registro en ME Hub Mainnet.");
+  setStatus("Certificado guardado en Supabase y registrado en ME Hub Mainnet. TX: "+data.contractTxHash,"ok");
   $("cert-file").value="";selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";
   await refreshList();
- }catch(err){setStatus(err.shortMessage||err.message||"No se pudo guardar el certificado.","error");}
+ }catch(err){setStatus(err.message||"No se pudo guardar el certificado.","error");}
  finally{button.disabled=false;}
 });
 supabase?.auth.getSession().then(({data})=>{if(data?.session)showPanel().catch(e=>setStatus(e.message,"error"));});
