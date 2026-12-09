@@ -55,7 +55,10 @@ El almacenamiento local cifrado es solo una solución demostrativa. Para que una
 
 No es posible ocultar los datos necesarios a la entidad que debe revisarlos y, al mismo tiempo, pedirle que certifique su veracidad. La privacidad correcta es mantenerlos privados del público y permitir acceso limitado, justificado y auditado a la entidad autorizada.
 
-## ME Network
+## ME Hub Mainnet
+
+CAUSA uses ME Hub Mainnet (EVM Chain ID 2404, RPC `https://hub-json-rpc.me-network.me`). The CAUSA signer private key is stored only in Supabase Edge Function Secrets. The first approved certificate automatically deploys the registry if needed and registers the PDF SHA-256 on-chain. See `docs/ME-NETWORK-INTEGRATION.md`.
+
 
 ## Registro real de constancias demo en ME Network
 
@@ -77,8 +80,6 @@ Solicita al equipo de Meta Earth los datos oficiales de EVM mainnet y configura 
 
 - `ME_EVM_RPC_URL`: RPC HTTPS EVM mainnet oficial para desplegar.
 - `ME_EVM_CHAIN_ID`: chain ID numérico EVM mainnet confirmado.
-- `ME_DEPLOYER_PRIVATE_KEY`: clave de una wallet de despliegue, solo en tu archivo local `.env`; nunca la compartas ni la subas a GitHub.
-- `VITE_ME_EVM_CHAIN_ID`: el mismo chain ID numérico, para validar la wallet en el navegador.
 - `VITE_CAUSA_REGISTRY_ADDRESS`: dirección del contrato después de desplegarlo en mainnet.
 
 El registro requiere una wallet con fondos para gas y una dirección autorizada en el contrato. El deployer es el primer emisor autorizado. Si usarás otra wallet, el owner debe autorizarla.
