@@ -409,6 +409,10 @@ async function persistDemoCertificates(list) {
     if (!cert.pdfBase64 || !cert.documentHash) throw new Error("El PDF o su huella SHA-256 no están disponibles.");
     const result = await persistCertificateToSupabase(cert);
     cert.supabaseStored = true;
+    cert.blockchainRegistered = Boolean(result.blockchainRegistered);
+    cert.contractTxHash = result.contractTxHash || null;
+    cert.registryAddress = result.registryAddress || null;
+    cert.chainId = result.chainId || 2404;
     cert.storagePath = result.storagePath;
     cert.verificationUrl = createCertificateVerificationUrl(cert.certificateId);
     cert.storageError = null;
@@ -440,13 +444,13 @@ async function renderCertificate() {
     const qrPayload=c.supabaseStored ? createCertificateVerificationUrl(c.certificateId) : "CAUSA-DEMO-CERT|ID:"+c.certificateId+"|HASH:"+c.documentHash+"|STATUS:PENDING-STORAGE|DEMO-NOT-OFFICIAL";
     let qr="";try{qr=await QRCode.toDataURL(qrPayload,{width:180,margin:1,errorCorrectionLevel:"M"});}catch{}
     const storageStatus=c.supabaseStored
-      ? '<small class="chain-status">PDF guardado en Supabase · Registro SHA-256 en ME Hub Mainnet</small><small>QR de verificación disponible</small>'
+      ? '<small class="chain-status">PDF guardado en Supabase · SHA-256 registrado en ME Hub Mainnet</small><small>QR de verificación disponible</small>'
       : '<small class="chain-status pending">Pendiente de registrar el PDF en ME Hub Mainnet</small>';
-    html+='<div class="demo-certificate"><div class="cert-top">CAUSA <span>CONSTANCIA DE DEMOSTRACIÓN</span></div><div class="cert-stamp">DEMO<br>NO OFICIAL</div><h3>'+escapeHtml(c.certificateType||"Constancia de flujo de aprobación")+'</h3><p>Este documento demuestra que la entidad de prueba revisó el expediente. <b>No es permiso de funcionamiento ni certificado emitido por autoridad pública.</b></p><div class="cert-data"><div><small>Establecimiento</small><b>'+escapeHtml(c.businessName)+'</b></div><div><small>Actividad</small><b>'+escapeHtml(c.activity)+'</b></div><div><small>Ciudad</small><b>'+escapeHtml(c.city)+'</b></div><div><small>Entidad demo</small><b>'+escapeHtml(c.issuer)+'</b></div><div><small>ID</small><b>'+escapeHtml(c.certificateId)+'</b></div><div><small>Fecha de aprobación</small><b>'+new Date(c.approvedAt).toLocaleString("es-EC")+'</b></div></div><div class="cert-bottom">'+(qr?'<img src="'+qr+'" alt="QR de certificado demo">':"")+'<div><small>Huella SHA-256 del PDF</small><code>'+c.documentHash+'</code>'+storageStatus+'<small>Huella SHA-256 y registro verificable en ME Hub Mainnet.</small></div></div></div>';
+    html+='<div class="demo-certificate"><div class="cert-top">CAUSA <span>CONSTANCIA DE DEMOSTRACIÓN</span></div><div class="cert-stamp">DEMO<br>NO OFICIAL</div><h3>'+escapeHtml(c.certificateType||"Constancia de flujo de aprobación")+'</h3><p>Este documento demuestra que la entidad de prueba revisó el expediente. <b>No es permiso de funcionamiento ni certificado emitido por autoridad pública.</b></p><div class="cert-data"><div><small>Establecimiento</small><b>'+escapeHtml(c.businessName)+'</b></div><div><small>Actividad</small><b>'+escapeHtml(c.activity)+'</b></div><div><small>Ciudad</small><b>'+escapeHtml(c.city)+'</b></div><div><small>Entidad demo</small><b>'+escapeHtml(c.issuer)+'</b></div><div><small>ID</small><b>'+escapeHtml(c.certificateId)+'</b></div><div><small>Fecha de aprobación</small><b>'+new Date(c.approvedAt).toLocaleString("es-EC")+'</b></div></div><div class="cert-bottom">'+(qr?'<img src="'+qr+'" alt="QR de certificado demo">':"")+'<div><small>Huella SHA-256 del PDF</small><code>'+c.documentHash+'</code>'+storageStatus+'<small>Huella SHA-256 y registro verificable en ME Hub Mainnet. Transacción: ${escapeHtml(c.contractTxHash || "pendiente")}</small></div></div></div>';
   }
   const pending=list.some(c=>!c.supabaseStored);
   const storageButton=pending
-    ? '<button class="primary-btn" id="save-certificates">Guardar certificados y activar QR de verificación</button>'
+    ? '<button class="primary-btn" id="save-certificates">Registrar certificados en ME Hub Mainnet y activar QR</button>'
     : '<p class="chain-status">Todos los PDF están guardados y sus hashes están registrados en ME Hub Mainnet.</p>';
   $("#certificate-output").innerHTML=html+storageButton+'<button class="secondary-btn" id="print-cert">Imprimir / guardar certificados</button><button class="secondary-btn" id="download-cert">Descargar paquete JSON</button><p class="result-disclaimer">La aprobación es simulada. CAUSA registra el SHA-256 del PDF en ME Hub Mainnet; el contenido del documento y los datos personales permanecen fuera de la blockchain.</p>';
   $("#print-cert").addEventListener("click",()=>window.print());
