@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     }
     const chainId = 400;
     const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
-    const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000");
+    const txValue = BigInt(Deno.env.get("ME_TX_VALUE_WEI") || "0");
     if (!supabaseUrl || !serviceKey || !privateKey || !rpcUrl) {
       return reply({ error: "Server wallet/network secrets are incomplete." }, 503);
     }
