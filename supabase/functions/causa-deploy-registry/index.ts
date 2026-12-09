@@ -11,11 +11,11 @@ Deno.serve(async req=>{
   const auth=req.headers.get("Authorization")||"",jwt=auth.startsWith("Bearer ")?auth.slice(7):"";
   if(!jwt)return reply({error:"Admin login required."},401);
   const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const privateKey=Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY"),rpcUrl=Deno.env.get("ME_EVM_RPC_URL");
+  const privateKey=Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY"),rpcUrl=Deno.env.get("ME_EVM_RPC_URL")||"http://118.175.0.249:8545";
   const chainIdRaw=Deno.env.get("ME_EVM_CHAIN_ID")||"400";
   if(chainIdRaw!=="400")return reply({error:"Causa hackathon deployment is restricted to ME Network Testnet (EVM chain ID 400)."},503);
   const chainId=400;
-  if(!url||!serviceKey||!privateKey||!rpcUrl)return reply({error:"CAUSA wallet or ME Network secrets are missing."},503);
+  if(!url||!serviceKey||!privateKey)return reply({error:"CAUSA wallet or ME Network secrets are missing."},503);
   const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await db.auth.getUser(jwt),user=userData?.user;
   if(userError||!user)return reply({error:"Session invalid or expired."},401);
