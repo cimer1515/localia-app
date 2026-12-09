@@ -24,7 +24,7 @@ async function verify() {
   }
   $("verify-title").textContent = data.demoOnly ? "Certificado de demostración verificado" : "Certificado verificado";
   $("verify-title").className = "status-ok";
-  $("verify-message").textContent = "La huella SHA-256 calculada desde el PDF almacenado coincide con la huella registrada. Este certificado es de demostración, no oficial; la verificación blockchain está temporalmente desactivada.";
+  $("verify-message").textContent = "El PDF coincide con su huella SHA-256. " + (data.blockchainRegistered ? "El registro también está confirmado en ME Hub Mainnet." : "No se encontró una prueba blockchain para este certificado.") + " Este certificado es de demostración, no oficial.";
   const cert = data.certificate || {};
   const section = $("certificate");
   section.hidden = false;
@@ -51,7 +51,16 @@ async function verify() {
   addField(proofDl, "Archivo coincide con el hash", data.checks?.storedFileHashMatches ? "Sí" : "No");
   addField(proofDl, "PDF válido", data.checks?.validPdf ? "Sí" : "No");
   addField(proofDl, "Estado de revocación", data.checks?.notRevoked ? "No revocado" : "Revocado");
-  addField(proofDl, "Modo", "SHA-256 · sin blockchain durante la prueba");
+  addField(proofDl, "Registro en ME Hub Mainnet", data.blockchainRegistered ? "Confirmado" : "No registrado");
+  if (data.blockchain) {
+    addField(proofDl, "Chain ID", data.blockchain.chainId);
+    addField(proofDl, "Contrato Registry", data.blockchain.registryAddress);
+    addField(proofDl, "Transacción", data.blockchain.contractTxHash);
+    addField(proofDl, "Billetera emisora", data.blockchain.issuerWallet);
+    const tx = data.blockchain.contractTxHash;
+    if (tx) { const link=document.createElement("a"); link.href="https://explorer.mec.me/en-US/transactions/"+encodeURIComponent(tx); link.target="_blank"; link.rel="noopener noreferrer"; link.textContent="Ver transacción en ME Explorer"; proof.append(link); }
+  }
+  addField(proofDl, "Modo", data.blockchainRegistered ? "SHA-256 + ME Hub Mainnet" : "SHA-256");
   addField(proofDl, "Archivo", data.fileMimeType || "—");
   proof.append(proofDl);
   if (data.downloadUrl) {
