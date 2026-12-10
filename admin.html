@@ -2,50 +2,73 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1f3a">
-  <meta name="description" content="Panel administrativo protegido de certificados CAUSA.">
-  <title>CAUSA · Gestión de certificados</title>
+  <meta name="description" content="Acceso administrativo seguro de CAUSA.">
+  <title>CAUSA · Administración</title>
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#17283e;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}header{background:#0b1f3a;color:white;padding:20px max(20px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;align-items:center}header a{color:#fff;text-decoration:none;font-weight:700}main{max-width:1080px;margin:30px auto;padding:0 18px}.card{background:white;border:1px solid #dce4ef;border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 6px 22px #0b1f3a0a}h1{font-size:28px;margin:0 0 6px}h2{font-size:20px;margin:0 0 14px}p{color:#607187}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}label{display:block;font-weight:650;font-size:14px;margin:10px 0}input,select{display:block;width:100%;margin-top:6px;border:1px solid #cbd6e4;border-radius:9px;padding:12px;font:inherit;background:#fff;color:#17283e}button{border:0;border-radius:9px;background:#1769d2;color:white;font-weight:700;padding:12px 16px;cursor:pointer;margin:5px 5px 5px 0}button.secondary{background:#eaf1fb;color:#194c8e}button.danger{background:#a92836}button:disabled{opacity:.55;cursor:not-allowed}.hidden{display:none!important}.status{padding:12px;border-radius:10px;background:#eef4fb;color:#244b7c;margin:12px 0;white-space:pre-wrap}.status.error{background:#fff0f0;color:#982e36}.status.ok{background:#eaf8ef;color:#23643c}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:11px;border-bottom:1px solid #e7edf5;font-size:13px}th{color:#5a6c81}.mono{font-family:ui-monospace,monospace;word-break:break-all}.small{font-size:12px}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#eaf1fb;font-size:12px}footer{max-width:1080px;margin:30px auto;padding:0 18px;color:#758399;font-size:12px}@media(max-width:600px){header{padding:16px 18px}main{margin:18px auto}.card{padding:16px}h1{font-size:23px}}
+    *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#17283e;font:16px/1.5 system-ui,sans-serif}
+    header{background:#0b1f3a;color:#fff;padding:14px max(20px,calc((100% - 760px)/2));display:flex;align-items:center;gap:14px}
+    header img{display:block;width:116px;height:auto;background:#fff;border-radius:8px;padding:4px}
+    header span{font-weight:700}main{max-width:760px;margin:32px auto;padding:0 18px}
+    .card{background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:24px;margin:18px 0;box-shadow:0 6px 22px #0b1f3a0a}
+    h1{font-size:28px;margin:0 0 6px}h2{font-size:20px;margin:0 0 12px}p{color:#607187}
+    label{display:block;font-weight:650;font-size:14px;margin:12px 0}
+    input{display:block;width:100%;margin-top:6px;border:1px solid #cbd6e4;border-radius:9px;padding:12px;font:inherit}
+    button{border:0;border-radius:9px;background:#1769d2;color:#fff;font-weight:700;padding:12px 16px;cursor:pointer;margin:5px 5px 5px 0}
+    button.secondary{background:#eaf1fb;color:#194c8e}button:disabled{opacity:.55;cursor:not-allowed}
+    .hidden{display:none!important}.status{padding:12px;border-radius:10px;background:#eef4fb;color:#244b7c;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .status.error{background:#fff0f0;color:#982e36}.status.ok{background:#eaf8ef;color:#23643c}
+    .muted{font-size:13px}footer{max-width:760px;margin:30px auto;padding:0 18px;color:#758399;font-size:12px}
+    @media(max-width:600px){main{margin:18px auto}.card{padding:17px}h1{font-size:24px}}
   </style>
 </head>
 <body>
-<header><a href="/">CAUSA · Administración</a><a href="/verify.html">Verificador QR ↗</a></header>
+<header><a href="/" aria-label="Volver a CAUSA"><img src="/assets/causa-logo.svg" alt="CAUSA"></a><span>Administración</span></header>
 <main>
-  <h1>Gestión segura de certificados</h1>
-  <p>Panel para subir nuevas versiones, consultar, descargar y revocar certificados. El acceso requiere una cuenta autorizada por el administrador del proyecto.</p>
+  <h1>Panel administrativo</h1>
+  <p>Acceso exclusivo para la cuenta autorizada de CAUSA.</p>
+  <div id="notice" class="status" role="status">Comprobando sesión segura…</div>
+
   <section class="card" id="login-card">
     <h2>Iniciar sesión</h2>
-    <p>La cuenta debe existir en Supabase Auth y estar autorizada en la lista de administradores de CAUSA.</p>
-    <form id="login-form" class="grid">
+    <form id="login-form">
       <label>Correo electrónico<input id="email" type="email" autocomplete="username" required></label>
       <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
-      <div><button type="submit">Entrar</button></div>
+      <button type="submit" id="login-button">Entrar</button>
+      <button type="button" class="secondary" id="forgot-button">Olvidé mi contraseña</button>
     </form>
   </section>
-  <section class="card hidden" id="panel">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>Panel de certificados</h2><button class="secondary" id="logout">Cerrar sesión</button></div>
-    <div class="status" id="status">Conectando…</div>
-    <h2>Subir o actualizar</h2>
-    <p class="small">Selecciona un PDF de demostración. CAUSA calcula el SHA-256 del archivo final, solicita a ME Pass una transferencia de 0.000001 ME a la misma wallet con el hash en los datos de la transacción y lo guarda en Storage privado. Las actualizaciones crean una nueva versión y conservan el historial.</p>
-    <form id="upload-form">
-      <div class="grid">
-        <label>Operación<select id="mode"><option value="upload">Subir certificado nuevo</option><option value="update">Actualizar versión existente</option></select></label>
-        <label>ID del certificado<input id="cert-id" required minlength="20" maxlength="160" pattern="[A-Za-z0-9_-]+" placeholder="ID único del certificado"></label>
-        <label>Estado inicial<select id="cert-status" disabled><option value="demo">Demostración (no oficial)</option></select></label>
-        <label>Archivo certificado PDF<input id="cert-file" type="file" accept="application/pdf,.pdf" required></label>
-      </div>
-      <button type="button" class="secondary" id="generate-id">Generar ID nuevo</button>
-      <div class="status" id="hash-preview">Selecciona un PDF para calcular la huella SHA-256.</div>
-      <button type="submit" id="save-certificate">Firmar transacción y guardar</button>
+
+  <section class="card hidden" id="recovery-card">
+    <h2>Recuperar contraseña</h2>
+    <p>Enviaremos un enlace al correo registrado en la cuenta administradora.</p>
+    <form id="recovery-form">
+      <label>Correo electrónico<input id="recovery-email" type="email" autocomplete="email" required></label>
+      <button type="submit" id="recovery-button">Enviar enlace de recuperación</button>
+      <button type="button" class="secondary" id="back-login">Volver al inicio de sesión</button>
     </form>
-    <h2 style="margin-top:28px">Certificados almacenados</h2>
-    <button class="secondary" id="refresh">Actualizar lista</button>
-    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Estado</th><th>Versión</th><th>SHA-256</th><th>Acciones</th></tr></thead><tbody id="cert-list"></tbody></table></div>
+  </section>
+
+  <section class="card hidden" id="new-password-card">
+    <h2>Establecer nueva contraseña</h2>
+    <p>Elige una contraseña nueva de al menos 8 caracteres.</p>
+    <form id="new-password-form">
+      <label>Nueva contraseña<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repetir contraseña<input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit" id="save-password-button">Guardar nueva contraseña</button>
+    </form>
+  </section>
+
+  <section class="card hidden" id="admin-card">
+    <h2>Configuración de Mainnet</h2>
+    <p>La cuenta se autentica con Supabase. El servidor comprueba además que el usuario esté inscrito en la lista privada de administradores de CAUSA.</p>
+    <div class="status">El despliegue del contrato envía una transacción real en ME Hub Mainnet y consume MEC. No se ejecutará automáticamente.</div>
+    <button type="button" id="deploy-button">Desplegar contrato CAUSA</button>
+    <button type="button" class="secondary" id="logout-button">Cerrar sesión</button>
   </section>
 </main>
-<footer>CAUSA · Prototipo HARBOR. Los certificados de demostración no constituyen permisos oficiales.</footer>
-<script type="module" src="/src/admin.js"></script>
+<footer>CAUSA · La clave privada de la wallet permanece únicamente en los secretos del servidor. Nunca la introduzcas aquí.</footer>
+<script type="module" src="/src/admin-access.js"></script>
 </body>
 </html>
