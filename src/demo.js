@@ -137,10 +137,9 @@ function renderReviewer(){const n=$("#reviewer-note"),actions=$("#reviewer-actio
   await renderApproved();
   for(const type of certTypes){
    await issueDemoCertificate(type,type.key);
-   if(state.pendingIssues[type.key]) await storeDemoCertificate(type.key);
-   if(!state.issued[type.key]) throw new Error("No se completó el registro de "+type.title+". El PDF queda pendiente para reintentar sin generar otro ID.");
+   if(!state.pendingIssues[type.key]&&!state.issued[type.key]) throw new Error("No se pudo preparar "+type.title+". Revisa el estado antes de continuar.");
   }
-  setNotice("Las dos constancias se generaron, registraron en ME Hub Mainnet y guardaron en Supabase. El usuario solo necesita escanear el QR para verificar cada documento.");
+  setNotice("Las constancias están preparadas. En cada una, pulsa «Guardar registro en blockchain» para registrar su SHA-256 en ME Hub Mainnet y guardar el PDF en Supabase. Después podrás imprimirla.");
  }catch(e){setNotice("Aprobación guardada. Registro blockchain pendiente: "+(e.message||"Error desconocido")+". El certificado pendiente conserva su ID para reintentar sin duplicar.");}
  $("#approved-certs").scrollIntoView({behavior:"smooth",block:"start"});
 });}
@@ -174,7 +173,7 @@ async function createCertificatePdf(type,certificateData){
 async function savePendingIssue(id){
  const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe un certificado pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- setNotice("Conectando con Supabase para guardar el PDF y su SHA-256…");
+ setNotice("Registrando el SHA-256 en el contrato de ME Hub Mainnet y guardando el PDF en Supabase…");
  const {data,error}=await supabase.functions.invoke("register-certificate",{body:{
   certificateId:pending.certificateId,
   documentHash:pending.documentHash,
@@ -189,7 +188,7 @@ async function savePendingIssue(id){
  if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento del certificado.");
  state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath};
  delete state.pendingIssues[id];save();
- setNotice("Confirmado: PDF y SHA-256 guardados en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
+ setNotice("Confirmado: SHA-256 registrado en ME Hub Mainnet y PDF guardado en Supabase. Ya puedes imprimirlo; el QR permite verificarlo.");
 }
 
 function downloadPdfBase64(pdfBase64,certificateId){
@@ -220,25 +219,28 @@ async function issueDemoCertificate(type,id){
 async function storeDemoCertificate(id){
  const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-save-supabase]");
  if(!state.pendingIssues[id]){if(status)status.textContent="Primero genera el PDF.";return;}
- if(button){button.disabled=true;button.textContent="Guardando en Supabase…";}
+ if(button){button.disabled=true;button.textContent="Registrando en ME Hub Mainnet…";}
  try{
   await savePendingIssue(id);
   await renderApproved();
  }catch(e){
-  if(status)status.textContent="No se guardó en Supabase: "+(e.message||"Error desconocido")+". El PDF sigue disponible para descargar y puedes reintentar.";
-  if(button){button.disabled=false;button.textContent="Reintentar guardado en Supabase";}
+  if(status)status.textContent="No se confirmó el registro en ME Hub Mainnet: "+(e.message||"Error desconocido")+". Puedes reintentar sin generar otro certificado.";
+  if(button){button.disabled=false;button.textContent="Reintentar registro en blockchain";}
  }
 }
 
-function downloadDemoCertificate(id){
- const item=state.issued[id]||state.pendingIssues[id];
- if(!item?.pdfBase64){setNotice("Primero genera el PDF para habilitar su descarga.");return;}
+function printDemoCertificate(id){
+ const item=state.issued[id];
+ if(!item?.pdfBase64){setNotice("Primero registra el certificado en ME Hub Mainnet. Después podrás imprimirlo.");return;}
  try{
-  downloadPdfBase64(item.pdfBase64,item.certificateId);
-  setNotice(state.issued[id]?"Descarga del PDF generado y registrado iniciada.":"Descarga del PDF generado iniciada. Este archivo también puede guardarse después en Supabase.");
- }catch(error){
-  setNotice("No se pudo iniciar la descarga: "+(error.message||"Error desconocido"));
- }
+  const binary=atob(item.pdfBase64),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const opened=window.open(url,"_blank");
+  if(!opened){URL.revokeObjectURL(url);setNotice("El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para abrir el PDF.");return;}
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+  setNotice("PDF abierto. Usa la opción Imprimir del visor para imprimir la constancia.");
+ }catch(error){setNotice("No se pudo abrir el PDF para imprimir: "+(error.message||"Error desconocido"));}
 }
 
 async function renderApproved(){
@@ -250,20 +252,18 @@ async function renderApproved(){
   const statusText=issued?"PDF guardado en Supabase.":pending?"Registro y almacenamiento pendientes.":"La entidad debe aprobar el expediente para iniciar la emisión automática.";
   let actions="";
   if(issued){
-   actions='<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>';
+   actions='<button type="button" class="demo-btn primary" disabled>Registro guardado en blockchain</button><button type="button" class="demo-btn" data-print-pdf>Imprimir</button>';
   }else if(pending){
-   actions='<button type="button" class="demo-btn primary" data-save-supabase>Reintentar registro automático</button><button type="button" class="demo-btn" data-download-pdf>Descargar PDF</button>';
+   actions='<button type="button" class="demo-btn primary" data-save-supabase>Guardar registro en blockchain</button><button type="button" class="demo-btn" data-print-pdf disabled>Imprimir</button>';
   }else{
-   actions='<button type="button" class="demo-btn primary" data-generate-pdf>Generar PDF</button><button type="button" class="demo-btn" data-download-pdf disabled>Descargar PDF</button><button type="button" class="demo-btn" data-save-supabase disabled>Reintentar registro automático</button>';
+   actions='<button type="button" class="demo-btn primary" disabled>Preparando certificado…</button><button type="button" class="demo-btn" data-print-pdf disabled>Imprimir</button>';
   }
   card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CONSTANCIA DIGITAL CAUSA</small></div><div class="cert-stamp approved-stamp">APROBADO<br>EXPEDIENTE REVISADO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Constancia del entorno de validación. No sustituye permisos ni autorizaciones emitidos por la autoridad competente.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
   target.appendChild(card);
-  const generate=card.querySelector("[data-generate-pdf]");
-  if(generate)generate.addEventListener("click",()=>issueDemoCertificate(t,id));
   const store=card.querySelector("[data-save-supabase]");
   if(store&&!store.disabled)store.addEventListener("click",()=>storeDemoCertificate(id));
-  const download=card.querySelector("[data-download-pdf]");
-  if(download&&!download.disabled)download.addEventListener("click",()=>downloadDemoCertificate(id));
+  const print=card.querySelector("[data-print-pdf]");
+  if(print&&!print.disabled)print.addEventListener("click",()=>printDemoCertificate(id));
  }
 }
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
