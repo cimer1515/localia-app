@@ -67,7 +67,7 @@ $("upload-form").addEventListener("submit",async e=>{
   const credentialId=createCredentialId(),contractReceipt=await registerDocumentHash(credentialId,"0x"+selectedHash);
   if(!contractReceipt||contractReceipt.status!==1)throw new Error("El contrato CAUSA no confirmó el registro.");
   setStatus("Ambas transacciones confirmadas. Guardando el PDF privado y el historial…");
-  const certificateData={certificateId,certificateType:"PDF de demostración cargado por administrador",businessName:"Documento CAUSA",issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};
+  const certificateData={certificateId,certificateType:"PDF incorporado por administración",businessName:"Documento CAUSA",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvalMode:"demo",approvedAt:new Date().toISOString()};
   const data=await invoke({action:mode,certificateId,documentHash:selectedHash,certificatePdfBase64:selectedPdfBase64,certificateData,txHash:tx.hash,contractTxHash:contractReceipt.hash,credentialId,registryAddress:import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS,chainId:tx.chainId,issuerWallet:tx.address});
   setStatus("Certificado "+(mode==="update"?"actualizado":"subido")+" correctamente. Versión "+data.version+". TX: "+tx.hash,"ok");
   $("cert-file").value="";selectedPdfBase64="";selectedHash="";$("hash-preview").textContent="Selecciona un PDF para calcular la huella SHA-256.";

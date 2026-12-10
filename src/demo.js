@@ -8,24 +8,24 @@ const STORAGE="causa.single-flow.demo.v2";
 const LEGACY_STORAGE="localia.single-flow.demo.v1";
 const areas=["Cocina","Baño","Bodega","Caja / atención","Área de clientes","Entrada","Salida","Extintor","Primeros auxilios","Accesibilidad"];
 const certTypes=[
- {key:"safety",title:"Formato demo · Seguridad y señalética",scope:"Distribución, señalización y circulación del local"},
- {key:"sanitary",title:"Formato demo · Revisión sanitaria / actividad",scope:"Actividad declarada y preparación del establecimiento"}
+ {key:"safety",title:"Constancia de seguridad y señalética",scope:"Distribución, señalización y circulación del local"},
+ {key:"sanitary",title:"Constancia de revisión sanitaria y actividad",scope:"Actividad declarada y preparación del establecimiento"}
 ];
 const initial={business:{businessName:"",businessType:"cafeteria",activity:"",city:"Riobamba",address:"",owner:"",area:"48",email:""},docs:{registration:"",ownerId:"",addressProof:"",notes:""},selectedAreas:[],planCells:{},planNotes:"",stage:"draft",reviewNote:"",correction:"",reviewedAt:null,issued:{},pendingIssues:{}};
 let state;
 try{const saved=JSON.parse(localStorage.getItem(STORAGE)||localStorage.getItem(LEGACY_STORAGE)||"{}");state={...initial,...saved,business:{...initial.business,...(saved.business||{})},docs:{...initial.docs,...(saved.docs||{})},issued:{...(saved.issued||{})},pendingIssues:{...(saved.pendingIssues||{})}};for(const [key,item] of Object.entries(state.issued)){if(!item?.pdfBase64||!item?.stored)delete state.issued[key];}}catch{state=structuredClone(initial);}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
-function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{setNotice("No se pudo guardar en este navegador. Exporta o imprime tus resultados de prueba.");}}
+function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state));}catch{setNotice("No se pudo guardar en este navegador. Exporta o imprime el resumen de tu expediente.");}}
 function setNotice(msg){const n=$("#notice");if(n)n.textContent=msg;}
 function validBusiness(){const b=state.business;return !!(b.businessName.trim()&&b.activity.trim()&&b.city.trim()&&b.address.trim()&&b.owner.trim()&&Number(b.area)>=8);}
 function validDocs(){return !!(state.docs.ownerId.trim()&&state.docs.addressProof.trim()&&state.planNotes.trim()&&Object.values(state.planCells).length>=2);}
 function canSubmit(){return validBusiness()&&validDocs();}
 function render(){
 root.innerHTML=`<div class="demo-wrap single-flow">
-<header class="demo-nav"><div class="demo-brand">CAUSA<small>EXPEDIENTE DIGITAL · DEMO</small></div><nav class="demo-nav-links"><a href="#business-panel">Expediente</a><a href="#certificates-panel">Certificados y PDF</a></nav><span class="demo-chip">UNA SOLA PANTALLA</span></header>
-<section class="demo-hero"><span class="demo-tag">PRUEBA DE USUARIO + ENTIDAD SIMULADA</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara los formatos y certificados de vista previa. Envíalos a la entidad demo y, cuando apruebe, verás los certificados aprobados en esta misma página.</p></section>
-<div class="demo-alert"><b>Demostración CAUSA:</b> utiliza datos ficticios. Tras la aprobación de prueba, CAUSA genera el PDF, calcula SHA-256 y guarda el archivo en Supabase. La descarga del PDF queda disponible al finalizar el guardado. No constituye un documento oficial.</div>
+<header class="demo-nav"><div class="demo-brand">CAUSA<small>GESTIÓN DIGITAL DE CERTIFICADOS</small></div><nav class="demo-nav-links"><a href="#business-panel">Expediente</a><a href="#certificates-panel">Certificados y PDF</a></nav><span class="demo-chip">UNA SOLA PANTALLA</span></header>
+<section class="demo-hero"><span class="demo-tag">GESTIÓN DIGITAL DE EXPEDIENTES</span><h1>Completa tu negocio,<br><em>revisa y envía.</em></h1><p>Ingresa los datos una sola vez. CAUSA prepara las constancias. La entidad revisora podrá solicitar correcciones o aprobar el expediente. Después, registra cada SHA-256 en ME Hub Mainnet con el botón correspondiente e imprime el documento.</p></section>
+<div class="demo-alert"><b>Entorno de validación:</b> utiliza datos de ejemplo. Tras la aprobación, CAUSA genera los PDF y calcula sus SHA-256. Pulsa «Guardar registro en blockchain» en cada certificado: CAUSA registra la huella en ME Hub Mainnet y guarda el PDF en Supabase. Después podrás imprimirlo. El QR permite verificar la integridad y el registro. Estas constancias no sustituyen permisos ni autorizaciones de una autoridad competente.</div>
 <div class="flow-status" id="flow-status"></div><div class="correction-alert" id="correction-alert" hidden></div>
 <form id="applicant-form" class="single-form">
 <section class="demo-panel" id="business-panel"><div class="panel-heading"><span>01</span><div><h2>Datos del negocio</h2><p>Completa los datos del establecimiento y del solicitante.</p></div></div>
@@ -49,12 +49,12 @@ ${field("addressProof","Comprobante de dirección (referencia)",state.docs.addre
 <section class="demo-panel"><div class="panel-heading"><span>03</span><div><h2>Distribución del local y señalética</h2><p>Selecciona las áreas que existen. Toca las celdas del plano para colocar o mover cada área.</p></div></div>
 <div class="plan-editor"><label class="demo-field"><span>Área o elemento que vas a dibujar</span><select id="area-tool">${areas.map(a=>'<option>'+esc(a)+'</option>').join("")}<option value="__ERASE__">Borrar área</option></select></label><p class="plan-help">Toca y arrastra sobre los cuadritos para formar un rectángulo. En el celular, mantén presionado y desliza.</p><div id="area-grid" class="area-grid" aria-label="Plano cuadriculado interactivo"></div><div class="plan-legend"><span>🟦 Área seleccionada</span><span>🟩 Ruta de circulación sugerida</span><span>🟥 Señalética referencial</span></div><div class="plan-image-panel"><h3>Imagen de distribución y seguridad</h3><p>CAUSA propone ubicación de señales, extintor y botiquín según las áreas marcadas.</p><div id="plan-image"></div><button type="button" class="demo-btn primary" id="download-plan">Descargar imagen del plano (PNG)</button></div></div>
 <label class="demo-field wide"><span>Describe entradas, flujo, adaptaciones o señalética requerida *</span><textarea name="planNotes" rows="3" required>${esc(state.planNotes)}</textarea></label><p class="plan-caution">Croquis ilustrativo de preparación. No es un plano técnico ni reemplaza la revisión profesional.</p></section>
-<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara los documentos de demostración. Después de la aprobación de prueba podrás guardar el PDF en Supabase, descargarlo y generar el QR verificable.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
-<section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad demo revisará los datos y podrá pedir correcciones o aprobar.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En esta demo usaré únicamente datos ficticios.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad demo</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
-<section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora de prueba</h2><p>Simulación de una entidad. No representa a un organismo oficial.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
-<section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y descarga de PDF</h2><p>Cuando la entidad demo apruebe el expediente, podrás guardar cada PDF en Supabase y descargarlo desde esta misma sección.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
+<section class="demo-panel"><div class="panel-heading"><span>04</span><div><h2>Certificados y formatos generados</h2><p>CAUSA prepara las constancias con los datos ingresados. Tras la aprobación, registra cada constancia en ME Hub Mainnet y guarda el PDF en Supabase mediante el botón correspondiente.</p></div></div><div id="draft-certs" class="cert-grid"><p>Completa los campos obligatorios para generar la vista previa personalizada.</p></div></section>
+<section class="demo-panel submission-panel"><div class="panel-heading"><span>05</span><div><h2>Enviar expediente</h2><p>La entidad revisora examinará los datos y podrá solicitar correcciones o aprobar el expediente.</p></div></div><div id="submission-message" class="demo-feedback"></div><label class="demo-consent"><input id="legal-accept" type="checkbox" required><span>He leído y acepto los <a href="/legal.html#terms" target="_blank" rel="noopener">Términos de uso</a> y he sido informado sobre el <a href="/legal.html#privacy" target="_blank" rel="noopener">tratamiento de datos</a>. En este entorno utilizaré únicamente datos de ejemplo.</span></label><button class="demo-btn primary full" id="send-case" type="button">Enviar expediente a entidad revisora</button><button class="demo-btn full" id="resend-case" type="button" hidden>Corregir y reenviar expediente</button><p id="notice" class="demo-feedback" aria-live="polite"></p></section>
+<section class="demo-panel"><div class="panel-heading"><span>06</span><div><h2>Entidad revisora</h2><p>Panel de validación del expediente. La aprobación no sustituye la autorización de una autoridad competente.</p></div></div><div class="reviewer-note" id="reviewer-note">El expediente aparecerá aquí después de enviarlo.</div><div class="demo-actions" id="reviewer-actions"></div></section>
+<section class="demo-panel" id="certificates-panel"><div class="panel-heading"><span>07</span><div><h2>Certificados y emisión</h2><p>Cuando la entidad revisora apruebe el expediente, cada certificado mostrará dos acciones: guardar su registro en blockchain e imprimirlo. El QR permitirá verificarlo.</p></div></div><div id="approved-certs" class="cert-grid"><p class="cert-placeholder">Los certificados aparecerán aquí cuando el expediente sea aprobado.</p></div></section>
 </form>
-<footer class="demo-footer">CAUSA · Hackathon demo · Certificados ficticios · Verificación SHA-256 en modo de prueba · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
+<footer class="demo-footer">CAUSA · Gestión digital de expedientes · Verificación SHA-256 y ME Hub Mainnet · <a href="/legal.html">Legal y privacidad</a> · <a href="/admin.html">Administración de certificados</a></footer></div>`;
 bind();drawGrid();updatePreview();renderStatus();renderReviewer();renderApproved().catch(e=>setNotice("Error al preparar certificados: "+e.message));
 }
 function field(name,label,value,type="text",required=true){return '<label class="demo-field"><span>'+label+(required?' *':'')+'</span><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';}
@@ -62,7 +62,7 @@ function bind(){
 $("#applicant-form").addEventListener("submit",e=>e.preventDefault());
 $("#applicant-form").addEventListener("input",e=>{if(e.target.name){if(["businessName","businessType","activity","city","address","owner","area","email"].includes(e.target.name))state.business[e.target.name]=e.target.value;else if(["ownerId","addressProof","notes"].includes(e.target.name))state.docs[e.target.name]=e.target.value;else if(e.target.name==="planNotes")state.planNotes=e.target.value;save();updatePreview();renderStatus();}});
 
-$("#send-case").addEventListener("click",()=>{readForm();if(!$("#legal-accept").checked){setNotice("Lee y acepta los términos y el aviso de privacidad antes de continuar.");$("#legal-accept").focus();return;}state.legalAcceptance={version:"0.1-draft",acceptedAt:new Date().toISOString(),demoOnly:true};if(!canSubmit()){setNotice("Completa los datos obligatorios, las referencias del responsable y la ubicación, selecciona al menos 2 áreas y describe la distribución.");document.querySelector("#business-panel").scrollIntoView({behavior:"smooth"});return;}if(state.stage==="corrections"){state.stage="resubmitted";}else state.stage="submitted";state.reviewNote="";save();renderStatus();renderReviewer();setNotice("Expediente enviado a la entidad demo.");$("#reviewer-note").scrollIntoView({behavior:"smooth",block:"center"});});
+$("#send-case").addEventListener("click",()=>{readForm();if(!$("#legal-accept").checked){setNotice("Lee y acepta los términos y el aviso de privacidad antes de continuar.");$("#legal-accept").focus();return;}state.legalAcceptance={version:"0.1-draft",acceptedAt:new Date().toISOString(),demoOnly:true};if(!canSubmit()){setNotice("Completa los datos obligatorios, las referencias del responsable y la ubicación, selecciona al menos 2 áreas y describe la distribución.");document.querySelector("#business-panel").scrollIntoView({behavior:"smooth"});return;}if(state.stage==="corrections"){state.stage="resubmitted";}else state.stage="submitted";state.reviewNote="";save();renderStatus();renderReviewer();setNotice("Expediente enviado a la entidad revisora.");$("#reviewer-note").scrollIntoView({behavior:"smooth",block:"center"});});
 $("#resend-case").addEventListener("click",()=>{$("#send-case").click();});
 $("#area-tool").addEventListener("change",drawGrid);
 }
@@ -123,10 +123,10 @@ function updatePlanImage(){const target=$("#plan-image");if(!target)return;const
 async function downloadPlanImage(){const svg=planSvg(),blob=new Blob([svg],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");canvas.width=900;canvas.height=590;canvas.getContext("2d").drawImage(img,0,0);URL.revokeObjectURL(url);canvas.toBlob(png=>{const a=document.createElement("a");a.href=URL.createObjectURL(png);a.download="CAUSA-croquis-senaletica.png";a.click();URL.revokeObjectURL(a.href);},"image/png");};img.onerror=()=>{URL.revokeObjectURL(url);setNotice("No se pudo exportar el plano; puedes guardar la imagen mostrada.");};img.src=url;
 }
 function areaShort(a){return ({ "Cocina":"COC","Baño":"BAÑ","Bodega":"BOD","Caja / atención":"CAJ","Área de clientes":"CLI","Entrada":"ENT","Salida":"SAL","Extintor":"EXT","Primeros auxilios":"PA","Accesibilidad":"ACC"})[a]||a.slice(0,3).toUpperCase();}
-function renderStatus(){const labels=["Borrador","Enviada","Correcciones","Reenviada","Aprobada"];const idx=({draft:0,submitted:1,corrections:2,resubmitted:3,approved:4})[state.stage]||0;$("#flow-status").innerHTML=labels.map((x,i)=>'<span class="flow-pill '+(i<=idx?"active":"")+'">'+(i+1)+" · "+x+"</span>").join("");$("#send-case").disabled=!canSubmit()||["submitted","resubmitted","approved"].includes(state.stage);$("#resend-case").hidden=state.stage!=="corrections";$("#submission-message").textContent=state.stage==="submitted"?"En revisión por entidad demo.":state.stage==="resubmitted"?"Correcciones enviadas. El expediente vuelve a revisión y espera la decisión de la entidad.":state.stage==="corrections"?"OBSERVACIÓN DE LA ENTIDAD: "+(state.correction||"Revisa la información señalada.")+" Corrige los campos o referencias y pulsa “Corregir y reenviar expediente”.":state.stage==="approved"?"Aprobado por entidad demo. Los certificados finales están disponibles abajo.":canSubmit()?"Expediente listo. Revisa los borradores y envíalo.":"Completa los campos obligatorios para habilitar el envío.";const alert=$("#correction-alert");if(alert){alert.hidden=state.stage!=="corrections";alert.innerHTML=state.stage==="corrections"?'<strong>La entidad solicita una corrección</strong><p>'+esc(state.correction||"Revisa la información observada.")+'</p><span>Corrige los datos del expediente y luego pulsa “Corregir y reenviar expediente”. Tu solicitud volverá a la entidad y quedará pendiente de aprobación.</span>':"";}}
-function updatePreview(){const target=$("#draft-certs");if(!target)return;if(!validBusiness()){target.innerHTML='<p class="cert-placeholder">Completa nombre, actividad, ciudad, dirección, responsable y área para ver los formatos personalizados.</p>';return;}target.innerHTML=certTypes.map(t=>'<article class="certificate-card draft"><div class="cert-head"><div class="cert-brand">CAUSA<small>DOCUMENTO DE DEMOSTRACIÓN</small></div><div class="cert-stamp">BORRADOR<br>NO APROBADO</div></div><h3 class="cert-title">'+esc(t.title)+'</h3><p class="cert-notice">Vista previa generada con los datos ingresados. No es válido como permiso ni certificado oficial.</p><div class="cert-fields">'+certFields(t)+'</div><div class="draft-mark">VISTA PREVIA · AÚN NO ENVIADO</div></article>').join("");}
+function renderStatus(){const labels=["Borrador","Enviada","Correcciones","Reenviada","Aprobada"];const idx=({draft:0,submitted:1,corrections:2,resubmitted:3,approved:4})[state.stage]||0;$("#flow-status").innerHTML=labels.map((x,i)=>'<span class="flow-pill '+(i<=idx?"active":"")+'">'+(i+1)+" · "+x+"</span>").join("");$("#send-case").disabled=!canSubmit()||["submitted","resubmitted","approved"].includes(state.stage);$("#resend-case").hidden=state.stage!=="corrections";$("#submission-message").textContent=state.stage==="submitted"?"En revisión por la entidad revisora.":state.stage==="resubmitted"?"Correcciones enviadas. El expediente vuelve a revisión y espera la decisión de la entidad.":state.stage==="corrections"?"OBSERVACIÓN DE LA ENTIDAD: "+(state.correction||"Revisa la información señalada.")+" Corrige los campos o referencias y pulsa “Corregir y reenviar expediente”.":state.stage==="approved"?"Expediente aprobado. Las constancias estarán disponibles abajo.":canSubmit()?"Expediente listo. Revisa los borradores y envíalo.":"Completa los campos obligatorios para habilitar el envío.";const alert=$("#correction-alert");if(alert){alert.hidden=state.stage!=="corrections";alert.innerHTML=state.stage==="corrections"?'<strong>La entidad solicita una corrección</strong><p>'+esc(state.correction||"Revisa la información observada.")+'</p><span>Corrige los datos del expediente y luego pulsa “Corregir y reenviar expediente”. Tu solicitud volverá a la entidad y quedará pendiente de aprobación.</span>':"";}}
+function updatePreview(){const target=$("#draft-certs");if(!target)return;if(!validBusiness()){target.innerHTML='<p class="cert-placeholder">Completa nombre, actividad, ciudad, dirección, responsable y área para ver los formatos personalizados.</p>';return;}target.innerHTML=certTypes.map(t=>'<article class="certificate-card draft"><div class="cert-head"><div class="cert-brand">CAUSA<small>BORRADOR DE CONSTANCIA</small></div><div class="cert-stamp">BORRADOR<br>NO APROBADO</div></div><h3 class="cert-title">'+esc(t.title)+'</h3><p class="cert-notice">Vista previa generada con los datos ingresados. No es válido como permiso ni certificado oficial.</p><div class="cert-fields">'+certFields(t)+'</div><div class="draft-mark">VISTA PREVIA · AÚN NO ENVIADO</div></article>').join("");}
 function certFields(t){const b=state.business,d=state.docs;return '<div><small>Negocio</small><b>'+esc(b.businessName)+'</b></div><div><small>Actividad</small><b>'+esc(b.activity)+'</b></div><div><small>Responsable</small><b>'+esc(b.owner)+'</b></div><div><small>Ciudad / dirección</small><b>'+esc(b.city)+' · '+esc(b.address)+'</b></div><div><small>Área</small><b>'+esc(b.area)+' m²</b></div><div><small>Datos / referencia</small><b>'+esc(t.key==="municipal"?d.registration:t.key==="safety"?Object.values(state.planCells).join(", "):d.ownerId+" · "+d.addressProof)+'</b></div><div><small>Alcance</small><b>'+esc(t.scope)+'</b></div>';}
-function renderReviewer(){const n=$("#reviewer-note"),actions=$("#reviewer-actions");if(!n||!actions)return;if(!["submitted","resubmitted","corrections"].includes(state.stage)){n.textContent=state.stage==="approved"?"Entidad demo: expediente aprobado.": "El expediente aparecerá aquí después de enviarlo.";actions.innerHTML="";return;}n.innerHTML='<div class="review-record"><b>Expediente de revisión demo</b><p>Negocio: '+esc(state.business.businessName)+' · Responsable: '+esc(state.business.owner)+'</p><p>Formatos recibidos: '+certTypes.length+' · Áreas: '+esc(Object.values(state.planCells).join(", ")||state.selectedAreas.join(", "))+'</p><p>Documentación: '+esc(state.docs.registration)+', '+esc(state.docs.ownerId)+', '+esc(state.docs.addressProof)+'</p></div>'+(["corrections","resubmitted"].includes(state.stage)&&state.correction?'<div class="correction-note"><b>Observación / última corrección:</b> '+esc(state.correction)+'</div>':"");actions.innerHTML='<label class="demo-field correction-entry"><span>Observación para el solicitante</span><textarea id="demo-correction-note" rows="3" placeholder="Ej.: falta la referencia del documento de uso del local."></textarea></label><button class="demo-btn" id="demo-correction">Solicitar corrección</button><button class="demo-btn primary" id="demo-approve">Aprobar expediente demo</button>';$("#demo-correction").addEventListener("click",()=>{const note=$("#demo-correction-note").value.trim();if(!note){setNotice("Escribe qué dato o documento debe corregir el solicitante.");$("#demo-correction-note").focus();return;}state.stage="corrections";state.correction=note;save();renderStatus();renderReviewer();setNotice("Observación enviada al solicitante. El expediente no está aprobado.");$("#correction-alert").scrollIntoView({behavior:"smooth",block:"start"});});$("#demo-approve").addEventListener("click",async()=>{
+function renderReviewer(){const n=$("#reviewer-note"),actions=$("#reviewer-actions");if(!n||!actions)return;if(!["submitted","resubmitted","corrections"].includes(state.stage)){n.textContent=state.stage==="approved"?"Entidad revisora: expediente aprobado.": "El expediente aparecerá aquí después de enviarlo.";actions.innerHTML="";return;}n.innerHTML='<div class="review-record"><b>Expediente de revisión</b><p>Negocio: '+esc(state.business.businessName)+' · Responsable: '+esc(state.business.owner)+'</p><p>Formatos recibidos: '+certTypes.length+' · Áreas: '+esc(Object.values(state.planCells).join(", ")||state.selectedAreas.join(", "))+'</p><p>Documentación: '+esc(state.docs.registration)+', '+esc(state.docs.ownerId)+', '+esc(state.docs.addressProof)+'</p></div>'+(["corrections","resubmitted"].includes(state.stage)&&state.correction?'<div class="correction-note"><b>Observación / última corrección:</b> '+esc(state.correction)+'</div>':"");actions.innerHTML='<label class="demo-field correction-entry"><span>Observación para el solicitante</span><textarea id="demo-correction-note" rows="3" placeholder="Ej.: falta la referencia del documento de uso del local."></textarea></label><button class="demo-btn" id="demo-correction">Solicitar corrección</button><button class="demo-btn primary" id="demo-approve">Aprobar expediente</button>';$("#demo-correction").addEventListener("click",()=>{const note=$("#demo-correction-note").value.trim();if(!note){setNotice("Escribe qué dato o documento debe corregir el solicitante.");$("#demo-correction-note").focus();return;}state.stage="corrections";state.correction=note;save();renderStatus();renderReviewer();setNotice("Observación enviada al solicitante. El expediente no está aprobado.");$("#correction-alert").scrollIntoView({behavior:"smooth",block:"start"});});$("#demo-approve").addEventListener("click",async()=>{
  const {data:sessionData,error:sessionError}=await supabase?.auth.getSession()||{};
  if(sessionError||!sessionData?.session){
   setNotice("Para registrar automáticamente los dos certificados en ME Hub Mainnet, inicia sesión primero en /admin.html con la cuenta administradora de CAUSA y vuelve a aprobar el expediente.");
@@ -137,14 +137,13 @@ function renderReviewer(){const n=$("#reviewer-note"),actions=$("#reviewer-actio
   await renderApproved();
   for(const type of certTypes){
    await issueDemoCertificate(type,type.key);
-   if(state.pendingIssues[type.key]) await storeDemoCertificate(type.key);
-   if(!state.issued[type.key]) throw new Error("No se completó el registro de "+type.title+". El PDF queda pendiente para reintentar sin generar otro ID.");
+   if(!state.pendingIssues[type.key]&&!state.issued[type.key]) throw new Error("No se pudo preparar "+type.title+". Revisa el estado antes de continuar.");
   }
-  setNotice("Los dos certificados de demostración se generaron, registraron en ME Hub Mainnet y guardaron en Supabase. Revisa cada QR y su transacción.");
+  setNotice("Las constancias están preparadas. En cada una, pulsa «Guardar registro en blockchain» para registrar su SHA-256 en ME Hub Mainnet y guardar el PDF en Supabase. Después podrás imprimirla.");
  }catch(e){setNotice("Aprobación guardada. Registro blockchain pendiente: "+(e.message||"Error desconocido")+". El certificado pendiente conserva su ID para reintentar sin duplicar.");}
  $("#approved-certs").scrollIntoView({behavior:"smooth",block:"start"});
 });}
-function randomCertificateId(){return "CAUSA-DEMO-"+Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,"0")).join("");}
+function randomCertificateId(){return "CAUSA-CERT-"+Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,"0")).join("");}
 function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
 async function hashPdf(bytes){const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");}
 function pdfSafeText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\xFF]/g," ");}
@@ -154,10 +153,10 @@ async function createCertificatePdf(type,certificateData){
  const pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  page.drawRectangle({x:0,y:700,width:595.28,height:141.89,color:rgb(0.04,0.12,0.23)});
  drawPdfText(page,"CAUSA",{x:42,y:786,size:27,font:bold,color:rgb(1,1,1)});
- drawPdfText(page,"CERTIFICADO DIGITAL · DEMOSTRACIÓN",{x:42,y:759,size:10,font:bold,color:rgb(0.72,0.84,1)});
- drawPdfText(page,"APROBADO POR ENTIDAD DE PRUEBA",{x:42,y:731,size:10,font:bold,color:rgb(1,0.82,0.54)});
- drawPdfText(page,type.title.replace("Formato demo · ","Constancia de demostración · "),{x:42,y:666,size:17,font:bold,color:rgb(0.07,0.18,0.31),maxWidth:510});
- drawPdfText(page,"Este documento se emite únicamente para la prueba técnica del concurso HARBOR.",{x:42,y:642,size:9,font,color:rgb(0.65,0.25,0.16)});
+ drawPdfText(page,"CONSTANCIA DIGITAL CAUSA",{x:42,y:759,size:10,font:bold,color:rgb(0.72,0.84,1)});
+ drawPdfText(page,"REVISIÓN DEL EXPEDIENTE REGISTRADA",{x:42,y:731,size:10,font:bold,color:rgb(1,0.82,0.54)});
+ drawPdfText(page,type.title,{x:42,y:666,size:17,font:bold,color:rgb(0.07,0.18,0.31),maxWidth:510});
+ drawPdfText(page,"Constancia emitida en entorno de validación técnica. No sustituye permisos ni autorizaciones de la autoridad competente.",{x:42,y:642,size:9,font,color:rgb(0.65,0.25,0.16)});
  let y=604;const fields=[["Establecimiento",certificateData.businessName],["Actividad",certificateData.activity],["Responsable",certificateData.owner],["Ciudad",certificateData.city],["Dirección",certificateData.address],["Área declarada",certificateData.area+" m²"],["Referencias declaradas",certificateData.references],["Observaciones",certificateData.notes]];
  for(const [label,value] of fields){drawPdfText(page,label.toUpperCase(),{x:42,y,size:8,font:bold,color:rgb(0.42,0.5,0.6)});y-=15;y=drawWrapped(page,value,42,y,font,11,350,rgb(0.12,0.2,0.3))-15;}
  const qrData=await QRCode.toDataURL(createCertificateVerificationUrl(certificateData.certificateId),{width:300,margin:1,errorCorrectionLevel:"M"});
@@ -168,13 +167,13 @@ async function createCertificatePdf(type,certificateData){
  drawPdfText(page,"ID: "+certificateData.certificateId,{x:42,y:125,size:8,font,color:rgb(0.35,0.42,0.52)});
  drawPdfText(page,"La huella SHA-256 y el estado blockchain se consultan al escanear el QR.",{x:42,y:108,size:8,font,color:rgb(0.35,0.42,0.52)});
  page.drawRectangle({x:30,y:40,width:535,height:42,borderColor:rgb(0.78,0.28,0.22),borderWidth:1});
- drawPdfText(page,"DOCUMENTO FICTICIO · NO ES LICENCIA NI CERTIFICADO OFICIAL",{x:47,y:57,size:9,font:bold,color:rgb(0.65,0.2,0.16)});
+ drawPdfText(page,"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:9,font:bold,color:rgb(0.65,0.2,0.16)});
  return new Uint8Array(await pdf.save());
 }
 async function savePendingIssue(id){
  const pending=state.pendingIssues[id];if(!pending)throw new Error("No existe un certificado pendiente.");
  if(!supabase)throw new Error("Supabase no está conectado en esta app.");
- setNotice("Conectando con Supabase para guardar el PDF y su SHA-256…");
+ setNotice("Registrando el SHA-256 en el contrato de ME Hub Mainnet y guardando el PDF en Supabase…");
  const {data,error}=await supabase.functions.invoke("register-certificate",{body:{
   certificateId:pending.certificateId,
   documentHash:pending.documentHash,
@@ -189,7 +188,7 @@ async function savePendingIssue(id){
  if(!data?.stored)throw new Error(data?.error||"Supabase no confirmó el almacenamiento del certificado.");
  state.issued[id]={certificateId:pending.certificateId,documentHash:pending.documentHash,pdfBase64:pending.pdfBase64,certificateData:pending.certificateData,stored:true,storagePath:data.storagePath};
  delete state.pendingIssues[id];save();
- setNotice("Confirmado: PDF y SHA-256 guardados en Supabase. Ya puedes descargarlo y verificarlo con el QR.");
+ setNotice("Confirmado: SHA-256 registrado en ME Hub Mainnet y PDF guardado en Supabase. Ya puedes imprimirlo; el QR permite verificarlo.");
 }
 
 function downloadPdfBase64(pdfBase64,certificateId){
@@ -201,15 +200,15 @@ async function issueDemoCertificate(type,id){
  const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-generate-pdf]");
  const setCardStatus=m=>{if(status)status.textContent=m;};
  if(state.issued[id]){setCardStatus("El PDF ya está registrado en Supabase.");return;}
- if(state.pendingIssues[id]){setCardStatus("El PDF ya está generado. Puedes guardarlo en Supabase o descargarlo.");return;}
+ if(state.pendingIssues[id]){setCardStatus("El PDF ya está generado. CAUSA continuará con el registro y almacenamiento automático.");return;}
  if(button)button.disabled=true;
  try{
   const certificateId=randomCertificateId(),approvedAt=state.reviewedAt||new Date().toISOString();
-  const certificateData={certificateId,certificateType:type.title.replace("Formato demo · ",""),businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"Entidad de prueba CAUSA",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
+  const certificateData={certificateId,certificateType:type.title,businessName:state.business.businessName,activity:state.business.activity,owner:state.business.owner,city:state.business.city,address:state.business.address,area:state.business.area,references:[state.docs.registration,state.docs.ownerId,state.docs.addressProof].filter(Boolean).join(" | "),notes:state.docs.notes||state.planNotes,issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt,approvalMode:"demo"};
   const pdfBytes=await createCertificatePdf(type,certificateData),documentHash=await hashPdf(pdfBytes);
   state.pendingIssues[id]={certificateId,documentHash,pdfBase64:bytesToBase64(pdfBytes),certificateData};
   save();
-  setNotice("PDF generado correctamente. Ahora puedes descargarlo o guardarlo en Supabase por separado.");
+  setNotice("PDF generado. CAUSA continuará automáticamente con el registro blockchain y el almacenamiento en Supabase.");
   await renderApproved();
  }catch(e){
   setCardStatus("No se pudo generar el PDF: "+(e.message||"Error desconocido."));
@@ -220,50 +219,51 @@ async function issueDemoCertificate(type,id){
 async function storeDemoCertificate(id){
  const card=document.querySelector('[data-issue-card="'+id+'"]'),status=card?.querySelector(".issue-status"),button=card?.querySelector("[data-save-supabase]");
  if(!state.pendingIssues[id]){if(status)status.textContent="Primero genera el PDF.";return;}
- if(button){button.disabled=true;button.textContent="Guardando en Supabase…";}
+ if(button){button.disabled=true;button.textContent="Registrando en ME Hub Mainnet…";}
  try{
   await savePendingIssue(id);
   await renderApproved();
  }catch(e){
-  if(status)status.textContent="No se guardó en Supabase: "+(e.message||"Error desconocido")+". El PDF sigue disponible para descargar y puedes reintentar.";
-  if(button){button.disabled=false;button.textContent="Reintentar guardado en Supabase";}
+  if(status)status.textContent="No se confirmó el registro en ME Hub Mainnet: "+(e.message||"Error desconocido")+". Puedes reintentar sin generar otro certificado.";
+  if(button){button.disabled=false;button.textContent="Reintentar registro en blockchain";}
  }
 }
 
-function downloadDemoCertificate(id){
- const item=state.issued[id]||state.pendingIssues[id];
- if(!item?.pdfBase64){setNotice("Primero genera el PDF para habilitar su descarga.");return;}
+function printDemoCertificate(id){
+ const item=state.issued[id];
+ if(!item?.pdfBase64){setNotice("Primero registra el certificado en ME Hub Mainnet. Después podrás imprimirlo.");return;}
  try{
-  downloadPdfBase64(item.pdfBase64,item.certificateId);
-  setNotice(state.issued[id]?"Descarga del PDF generado y registrado iniciada.":"Descarga del PDF generado iniciada. Este archivo también puede guardarse después en Supabase.");
- }catch(error){
-  setNotice("No se pudo iniciar la descarga: "+(error.message||"Error desconocido"));
- }
+  const binary=atob(item.pdfBase64),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const opened=window.open(url,"_blank");
+  if(!opened){URL.revokeObjectURL(url);setNotice("El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para abrir el PDF.");return;}
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+  setNotice("PDF abierto. Usa la opción Imprimir del visor para imprimir la constancia.");
+ }catch(error){setNotice("No se pudo abrir el PDF para imprimir: "+(error.message||"Error desconocido"));}
 }
 
 async function renderApproved(){
- const target=$("#approved-certs");if(!target)return;target.replaceChildren();if(state.stage!=="approved"){target.innerHTML='<p class="cert-placeholder">El expediente aún no está aprobado por la entidad demo. Cuando se apruebe, aquí aparecerán los certificados.</p>';return;}
+ const target=$("#approved-certs");if(!target)return;target.replaceChildren();if(state.stage!=="approved"){target.innerHTML='<p class="cert-placeholder">El expediente aún no está aprobado por la entidad revisora. Cuando se apruebe, aquí aparecerán las constancias.</p>';return;}
  for(const t of certTypes){
   const id=t.key,issued=state.issued?.[id],pending=state.pendingIssues?.[id],card=document.createElement("article");card.className="certificate-card approved";card.dataset.issueCard=id;
-  const title=t.title.replace("Formato demo · ","Constancia demo · ");
+  const title=t.title;
   const qrPreview=issued?await QRCode.toDataURL(createCertificateVerificationUrl(issued.certificateId),{width:180,margin:1}):"";
-  const statusText=issued?"PDF guardado en Supabase.":pending?"PDF generado. Pendiente de guardar en Supabase.":"Genera el PDF para habilitar las acciones independientes.";
+  const statusText=issued?"PDF guardado en Supabase.":pending?"Registro y almacenamiento pendientes.":"La entidad debe aprobar el expediente para iniciar la emisión automática.";
   let actions="";
   if(issued){
-   actions='<button type="button" class="demo-btn primary" data-download-pdf>Descargar PDF</button><a class="demo-btn" href="/verify.html?id='+encodeURIComponent(issued.certificateId)+'">Verificar QR</a>';
+   actions='<button type="button" class="demo-btn primary" disabled>Registro guardado en blockchain</button><button type="button" class="demo-btn" data-print-pdf>Imprimir</button>';
   }else if(pending){
-   actions='<button type="button" class="demo-btn primary" data-save-supabase>Guardar PDF en Supabase</button><button type="button" class="demo-btn" data-download-pdf>Descargar PDF</button>';
+   actions='<button type="button" class="demo-btn primary" data-save-supabase>Guardar registro en blockchain</button><button type="button" class="demo-btn" data-print-pdf disabled>Imprimir</button>';
   }else{
-   actions='<button type="button" class="demo-btn primary" data-generate-pdf>Generar PDF</button><button type="button" class="demo-btn" data-download-pdf disabled>Descargar PDF</button><button type="button" class="demo-btn" data-save-supabase disabled>Guardar PDF en Supabase</button>';
+   actions='<button type="button" class="demo-btn primary" disabled>Preparando certificado…</button><button type="button" class="demo-btn" data-print-pdf disabled>Imprimir</button>';
   }
-  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CERTIFICADO DIGITAL · DEMO</small></div><div class="cert-stamp approved-stamp">APROBADO<br>ENTIDAD DEMO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Aprobación simulada por entidad de prueba. No es un documento oficial.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
+  card.innerHTML='<div class="cert-head"><div class="cert-brand">CAUSA<small>CONSTANCIA DIGITAL CAUSA</small></div><div class="cert-stamp approved-stamp">APROBADO<br>EXPEDIENTE REVISADO</div></div><h3 class="cert-title">'+esc(title)+'</h3><p class="cert-notice">Constancia del entorno de validación. No sustituye permisos ni autorizaciones emitidos por la autoridad competente.</p><div class="cert-fields">'+certFields(t)+'</div>'+(issued?'<div class="issued-proof"><img alt="QR de verificación del certificado" src="'+qrPreview+'"><div><small>SHA-256</small><code>'+issued.documentHash+'</code><small>PDF guardado en Supabase</small></div></div>':'')+'<p class="issue-status" aria-live="polite">'+statusText+'</p><div class="cert-actions">'+actions+'</div>';
   target.appendChild(card);
-  const generate=card.querySelector("[data-generate-pdf]");
-  if(generate)generate.addEventListener("click",()=>issueDemoCertificate(t,id));
   const store=card.querySelector("[data-save-supabase]");
   if(store&&!store.disabled)store.addEventListener("click",()=>storeDemoCertificate(id));
-  const download=card.querySelector("[data-download-pdf]");
-  if(download&&!download.disabled)download.addEventListener("click",()=>downloadDemoCertificate(id));
+  const print=card.querySelector("[data-print-pdf]");
+  if(print&&!print.disabled)print.addEventListener("click",()=>printDemoCertificate(id));
  }
 }
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
