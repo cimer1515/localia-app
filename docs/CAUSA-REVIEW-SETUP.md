@@ -1,35 +1,46 @@
-# Causa — configuración previa a la prueba
+# Causa — revisión por correo y emisión aprobada
 
-La rama de prueba no debe fusionarse ni desplegarse hasta completar estas variables y aplicar la migración.
+## Estado actual
 
-## Cloudflare Turnstile (plan Free)
-1. Crear un widget Turnstile para el dominio de prueba de Causa y localhost si se probará localmente.
-2. Guardar la Site Key como variable de build de Netlify: `VITE_TURNSTILE_SITE_KEY`.
-3. Guardar la Secret Key como secreto de Supabase Edge Functions: `TURNSTILE_SECRET_KEY`.
-4. No colocar nunca la Secret Key en GitHub ni en el frontend.
+- SMTP de Brevo, Site URL y Redirect URLs de Supabase Auth: configurados por el usuario.
+- La cuenta revisora `kevinriera27@gmail.com` existe en Supabase Auth y está incluida en `public.causa_admins`.
+- Migración `20261210_causa_demo_reviews.sql`: aplicada en el proyecto Supabase `causa-certificados`.
+- Edge Functions nuevas desplegadas y activas:
+  - `submit-demo-review` (JWT público desactivado; protegido por Turnstile y validación del servidor).
+  - `review-demo-case` (JWT obligatorio).
+  - `issue-approved-demo` (JWT obligatorio).
+  - `get-demo-review-status` (token privado de expediente).
+- Las funciones existentes de registro/verificación de certificados se conservan y se reutilizan.
+- El PR #21 permanece como borrador; no se ha fusionado ni desplegado en Netlify.
 
-## Supabase Edge Function secrets
-Configurar:
+## Variables de entorno
+
+El usuario indicó que los parámetros están conectados correctamente. La implementación espera:
+
 - `CAUSA_REVIEWER_EMAIL=Kevinriera27@gmail.com`
-- `CAUSA_PUBLIC_URL=https://<dominio-de-causa>`
-- `TURNSTILE_SECRET_KEY=<secret-key>`
+- `CAUSA_PUBLIC_URL=<URL pública de Causa>`
+- `TURNSTILE_SECRET_KEY` en secretos de Supabase.
+- `VITE_TURNSTILE_SITE_KEY` como variable de build del frontend.
 
-Supabase ya proporciona `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` al runtime de Edge Functions.
+Supabase proporciona al runtime `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`. Nunca se deben copiar secretos a GitHub ni al frontend.
 
-## Correo del revisor
-El correo de acceso se envía con Supabase Auth OTP/Magic Link. Configurar SMTP del proyecto, plantilla de Magic Link y URL permitida:
-`https://<dominio-de-causa>/review.html`
-La cuenta revisora debe existir en Auth y estar en `public.causa_admins`. El código valida además que el correo autenticado sea exactamente `Kevinriera27@gmail.com`.
+## Flujo operativo
 
-## Base de datos y funciones
-1. Aplicar la migración `20261210_causa_demo_reviews.sql`.
-2. Desplegar las funciones `submit-demo-review`, `review-demo-case`, `issue-approved-demo` y `get-demo-review-status`.
-3. Mantener las funciones existentes `register-certificate`, `causa-issue-certificate` y `verify-certificate`; no sustituirlas.
-4. La emisión solo se ejecuta después de la aprobación del usuario revisor, valida PDF y SHA-256 y reutiliza el mismo ID determinista para reintentos.
+1. El usuario público completa el expediente y supera Turnstile. No necesita iniciar sesión como administrador.
+2. `submit-demo-review` guarda el expediente en Supabase y solicita un Magic Link para el revisor.
+3. El revisor abre el enlace en `/review.html`, con su sesión autenticada de Supabase.
+4. El revisor puede aprobar, solicitar correcciones o rechazar.
+5. Solo una aprobación explícita habilita `issue-approved-demo`, que genera los dos PDF y llama a la función existente `register-certificate`.
+6. El backend valida el revisor, el estado aprobado, los IDs deterministas y el SHA-256 del PDF antes de emitir.
+7. Los reintentos comprueban los certificados ya registrados para no repetir transacciones que hayan terminado antes de un fallo parcial.
+8. El solicitante consulta el estado con su token privado; al terminar, recibe enlaces temporales a los PDF.
 
-## Antes de producción
-- Esta rama genera constancias de demostración; no permisos oficiales.
-- Probar primero con datos ficticios.
-- Verificar el QR y la transacción en ME Hub Mainnet.
-- No ejecutar pruebas de emisión repetidas: cada certificado usa gas MEC real.
-- Configurar notificaciones al solicitante si se desea correo automático de correcciones; el estado también se actualiza en la página mediante un token privado local.
+No se inicia ninguna transacción por abrir Causa, enviar una solicitud, consultar el estado o solicitar correcciones. No se debe hacer una prueba de aprobación real sin autorización, porque el registro en ME Hub Mainnet consume MEC.
+
+## Publicación y validación pendientes
+
+- Ejecutar el build y la prueba visual/end-to-end cuando haya disponibilidad de créditos de Netlify.
+- Revisar el PR #21 y fusionarlo solo cuando el usuario autorice la publicación.
+- No ejecutar builds, previews ni despliegues de Netlify sin autorización expresa.
+
+Esta versión genera constancias de validación técnica; no sustituye permisos ni autorizaciones emitidos por autoridades competentes.
