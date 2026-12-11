@@ -3,6 +3,33 @@ const en={
 };
 const originals=new WeakMap();
 Object.assign(en,{
+"GESTIÓN DIGITAL DE CERTIFICADOS":"DIGITAL CERTIFICATE MANAGEMENT",
+"GESTIÓN DIGITAL DE EXPEDIENTES":"DIGITAL APPLICATION MANAGEMENT",
+"Expediente":"Application","Certificados y PDF":"Certificates & PDF",
+"Constancia digital CAUSA":"CAUSA digital certificate",
+"CONSTANCIA DIGITAL CAUSA":"CAUSA DIGITAL CERTIFICATE",
+"BORRADOR DE CONSTANCIA":"DRAFT CERTIFICATE",
+"BORRADOR":"DRAFT","NO APROBADO":"NOT APPROVED",
+"APROBADO":"APPROVED","EXPEDIENTE REVISADO":"APPLICATION REVIEWED",
+"Vista previa generada con los datos ingresados. No es válido como permiso ni certificado oficial.":"Preview generated from the information entered. It is not an official permit or certificate.",
+"Completa nombre, actividad, ciudad, dirección, responsable y área para ver los formatos personalizados.":"Enter the business name, activity, city, address, responsible person and area to preview the forms.",
+"Expediente aprobado. Las constancias estarán disponibles abajo.":"Application approved. Certificates will appear below.",
+"Correcciones enviadas. El expediente vuelve a revisión y espera la decisión de la entidad.":"Corrections submitted. The application is back under review.",
+"OBSERVACIÓN DE LA ENTIDAD:":"REVIEWER NOTE:",
+"Corrige los datos del expediente y luego pulsa “Corregir y reenviar expediente”.":"Correct the application details and select “Correct and resubmit”.",
+"Expediente listo. Revisa los borradores y envíalo.":"Application ready. Review the drafts and submit.",
+"Completa los campos obligatorios para habilitar el envío.":"Complete required fields to enable submission.",
+"Constancia de seguridad y señalética":"Safety and signage certificate",
+"Constancia de revisión sanitaria y actividad":"Sanitary and activity review certificate",
+"Imprimir":"Print","Descargar / imprimir PDF":"Download / print PDF",
+"PDF guardado en Supabase y registro blockchain confirmado.":"PDF saved in Supabase and blockchain registration confirmed.",
+"Registro y almacenamiento pendientes.":"Registration and storage pending.",
+"Preparando certificado…":"Preparing certificate…",
+"Escanea para verificar":"Scan to verify",
+"El expediente aparecerá aquí después de enviarlo.":"Your application status will appear here after submission."
+});
+
+Object.assign(en,{
 "UNA SOLA PANTALLA":"ONE SIMPLE WORKFLOW","UNA SOLA PANTALLA":"ONE SIMPLE WORKFLOW",
 "GESTIÓN DIGITAL DE EXPEDIENTES":"DIGITAL APPLICATION MANAGEMENT","Expediente listo. Revisa los borradores y envíalo.":"Application ready. Review the drafts and submit.",
 "Completa los campos obligatorios para habilitar el envío.":"Complete required fields to enable submission.",
@@ -24,7 +51,7 @@ export function applyLanguage(){
  const lang=getLanguage();document.documentElement.lang=lang;
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
- for(const node of nodes){if(!originals.has(node))originals.set(node,node.nodeValue);const original=originals.get(node),trim=original.trim();const translated=lang==="en"?(en[trim]||trim):trim;if(node.nodeValue!==original.replace(trim,translated))node.nodeValue=original.replace(trim,translated);}
+ for(const node of nodes){let rec=originals.get(node);if(!rec){rec={original:node.nodeValue,lastApplied:null};originals.set(node,rec);}else if(rec.lastApplied!==null&&node.nodeValue!==rec.lastApplied){rec.original=node.nodeValue;}const trim=rec.original.trim(),translated=lang==="en"?(en[trim]||trim):trim;rec.lastApplied=rec.original.replace(trim,translated);if(node.nodeValue!==rec.lastApplied)node.nodeValue=rec.lastApplied;}
  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{const key=el.getAttribute("data-i18n-placeholder");if(lang==="en"&&en[key])el.setAttribute("placeholder",en[key]);});
 }
 export function mountLanguageSelector(container){
