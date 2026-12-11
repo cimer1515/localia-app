@@ -18,7 +18,7 @@ Deno.serve(async(req)=>{
   const business=b.businessData,plan=b.planCells||{},docs=b.supportingData||{};
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[a-f0-9]{64}$/i.test(access)||!business||
    !String(business.businessName||"").trim()||!String(business.activity||"").trim()||!String(business.owner||"").trim()||
-   !String(business.address||"").trim()||!String(business.city||"").trim()||Number(business.area)<8||String(business.email||"").trim().toLowerCase()!==email||!String(docs.ownerId||"").trim()||!String(docs.addressProof||"").trim()||Object.keys(plan).length<2||!String(b.planNotes||"").trim())
+   !String(business.address||"").trim()||!String(business.city||"").trim()||!Number.isFinite(Number(business.area))||Number(business.area)<8||String(business.email||"").trim().toLowerCase()!==email||!String(docs.ownerId||"").trim()||!String(docs.addressProof||"").trim()||Object.keys(plan).length<2||!String(b.planNotes||"").trim())
    return reply({error:"Faltan datos obligatorios del expediente."},400);
   const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   let rowId=String(b.caseId||"");
