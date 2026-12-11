@@ -27,7 +27,7 @@ async function makePdf(type,row,certificateId){
  page.drawImage(image,{x:410,y:220,width:135,height:135});
  page.drawText(lang==="en"?"SCAN TO VERIFY":"ESCANEA PARA VERIFICAR",{x:408,y:203,size:8,font:bold,color:rgb(.1,.2,.3)});
  page.drawText("ID: "+certificateId,{x:42,y:125,size:8,font,color:rgb(.35,.42,.52)});
- page.drawText("SHA-256 y estado blockchain verificables mediante el QR.",{x:42,y:108,size:8,font,color:rgb(.35,.42,.52)});
+ page.drawText(lang==="en"?"SHA-256 and blockchain status can be verified by scanning the QR.":"SHA-256 y estado blockchain verificables mediante el QR.",{x:42,y:108,size:8,font,color:rgb(.35,.42,.52)});
  page.drawRectangle({x:30,y:40,width:535,height:42,borderColor:rgb(.78,.28,.22),borderWidth:1});
  page.drawText(lang==="en"?"VALIDATION CERTIFICATE · NOT AN OFFICIAL AUTHORIZATION":"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:8,font:bold,color:rgb(.65,.2,.16)});
  return new Uint8Array(await pdf.save());
@@ -35,7 +35,7 @@ async function makePdf(type,row,certificateId){
 async function buildCertificates(row){
  const list=[];
  for(const type of types){
-  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateKey:type.key,certificateKey:type.key,certificateType:row.business_data?.language==="en"?type.titleEn:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
+  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateKey:type.key,certificateType:row.business_data?.language==="en"?type.titleEn:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
   const bytes=await makePdf(type,row,certificateId),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   list.push({certificateId,documentHash:hash,pdfBase64:b64(bytes),certificateData:data});
  }
