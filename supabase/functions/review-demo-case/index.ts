@@ -5,37 +5,27 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"POST only."},405);
  try{
-  const authHeader=req.headers.get("Authorization")||"",jwt=authHeader.startsWith("Bearer ")?authHeader.slice(7):"";
+  const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/,"");
   if(!jwt)return reply({error:"Abre el enlace seguro enviado al correo revisor."},401);
-  const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if(!url||!serviceKey)return reply({error:"Configuración del servidor incompleta."},503);
-  const db=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:userData,error:userError}=await db.auth.getUser(jwt),user=userData?.user;
+  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key)return reply({error:"Configuración del servidor incompleta."},503);
+  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:{user},error:userError}=await db.auth.getUser(jwt);
   const reviewer=(Deno.env.get("CAUSA_REVIEWER_EMAIL")||"kevinriera27@gmail.com").trim().toLowerCase();
-  if(userError||!user||String(user.email||"").toLowerCase()!==reviewer)return reply({error:"Esta cuenta no está autorizada como entidad revisora de Causa."},403);
+  if(userError||!user||String(user.email||"").toLowerCase()!==reviewer)return reply({error:"Cuenta no autorizada como entidad revisora."},403);
   const {data:admin,error:adminError}=await db.from("causa_admins").select("user_id").eq("user_id",user.id).maybeSingle();
-  if(adminError||!admin)return reply({error:"La cuenta revisora no figura en la lista de administradores autorizados."},403);
-  const body=await req.json(),caseId=String(body.caseId||""),action=String(body.action||"get");
-  if(!/^[0-9a-f-]{36}$/i.test(caseId))return reply({error:"Identificador de expediente inválido."},400);
-  const {data:row,error:readError}=await db.from("causa_demo_reviews").select("*").eq("id",caseId).maybeSingle();
-  if(readError||!row)return reply({error:"No se encontró el expediente."},404);
+  if(adminError||!admin)return reply({error:"La cuenta no figura como administradora autorizada de Causa."},403);
+  const b=await req.json(),id=String(b.caseId||""),action=String(b.action||"get");
+  if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"ID de expediente inválido."},400);
+  const {data:row,error}=await db.from("causa_demo_reviews").select("id,applicant_email,status,business_data,supporting_data,plan_cells,plan_notes,review_note,created_at,updated_at").eq("id",id).maybeSingle();
+  if(error||!row)return reply({error:"Expediente no encontrado."},404);
   if(action==="get")return reply({case:row});
-  if(action!=="approve"&&action!=="corrections"&&action!=="reject")return reply({error:"Acción no válida."},400);
-  if(!["pending_review","resubmitted","corrections"].includes(row.status))return reply({error:"Este expediente ya fue resuelto o no admite otra decisión."},409);
-  const note=String(body.note||"").trim();
-  if(action==="corrections"&&!note)return reply({error:"Indica qué debe corregir el solicitante."},400);
+  if(!["approve","corrections","reject"].includes(action))return reply({error:"Acción inválida."},400);
+  if(!["pending_review","resubmitted"].includes(row.status))return reply({error:"El expediente ya fue resuelto o no admite otra decisión."},409);
+  const note=String(b.note||"").trim();if(action==="corrections"&&!note)return reply({error:"Escribe qué debe corregirse."},400);
   const status=action==="approve"?"approved":action==="corrections"?"corrections":"rejected";
-  const {data:updated,error:updateError}=await db.from("causa_demo_reviews").update({
-   status,review_note:note||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()
-  }).eq("id",caseId).in("status",["pending_review","resubmitted","corrections"]).select("*").maybeSingle();
-  if(updateError||!updated)return reply({error:"No se pudo registrar la decisión; puede que el expediente ya haya cambiado."},409);
-  await db.from("causa_certificate_audit").insert({
-   certificate_id:"REVIEW-"+caseId,actor_id:user.id,action:"demo_review_"+action,
-   details:{reviewId:caseId,status,note}
-  });
+  const {data:updated,error:updateError}=await db.from("causa_demo_reviews").update({status,review_note:note||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id).in("status",["pending_review","resubmitted"]).select("id,status,applicant_email,business_data,supporting_data,plan_cells,plan_notes,review_note,reviewed_at").maybeSingle();
+  if(updateError||!updated)return reply({error:"No se pudo guardar la decisión; el expediente pudo cambiar."},409);
   return reply({success:true,case:updated});
- }catch(error){
-  console.error("review-demo-case",error instanceof Error?error.message:"unknown");
-  return reply({error:error instanceof Error?error.message:"No se pudo procesar la revisión."},400);
- }
+ }catch(e){console.error("review-demo-case",e instanceof Error?e.message:"unknown");return reply({error:e instanceof Error?e.message:"Error de revisión."},400);}
 });
