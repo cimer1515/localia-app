@@ -9,7 +9,7 @@ const types=[
 ];
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const say=(m,error=false)=>{const n=$("#review-notice");n.textContent=m;n.className="notice"+(error?" error":"");};
-function id(){return "CAUSA-CERT-"+Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,"0")).join("");}
+async function id(type){const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(caseId+"|"+type)));return "CAUSA-CERT-"+Array.from(digest.slice(0,18),x=>x.toString(16).padStart(2,"0")).join("");}
 function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(s);}
 async function makePdf(type,row,certificateId){
  const b=row.business_data||{},d=row.supporting_data||{},pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]);
@@ -35,7 +35,7 @@ async function makePdf(type,row,certificateId){
 async function buildCertificates(row){
  const list=[];
  for(const type of types){
-  const certificateId=id(),data={certificateId,reviewCaseId:caseId,certificateType:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
+  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateType:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
   const bytes=await makePdf(type,row,certificateId),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   list.push({certificateId,documentHash:hash,pdfBase64:b64(bytes),certificateData:data});
  }
