@@ -47,7 +47,26 @@ Object.assign(en,{
 "Completa los datos obligatorios, un correo de contacto válido, las referencias y al menos dos áreas del plano.":"Complete all required fields, a valid contact email, supporting references and at least two layout areas.",
 "El estado aparecerá aquí después de enviar tu solicitud.":"Your status will appear here after you submit your application.",
 "Descargar imagen del plano (PNG)":"Download layout image (PNG)",
-"Revisión del expediente":"Application review","Constancia de seguridad y señalética":"Safety and signage certificate","Constancia de revisión sanitaria y actividad":"Sanitary and activity review certificate"
+"Revisión del expediente":"Application review",
+"GESTIÓN DIGITAL DE CERTIFICADOS":"DIGITAL CERTIFICATE MANAGEMENT",
+"Completa tu negocio,":"Complete your business,","revisa y envía.":"review and submit.",
+"Datos del negocio":"Business details","Datos y formatos para los certificados":"Certificate details and supporting information",
+"Documentación:":"Documents:","Observaciones de la entidad":"Reviewer notes",
+"Describe entradas, flujo, adaptaciones o señalética requerida *":"Describe entrances, circulation, accessibility or required signage *",
+"El expediente vuelve a revisión y espera la decisión de la entidad.":"The application is back under review and awaiting the reviewer's decision.",
+"Las constancias estarán disponibles abajo.":"Certificates will be available below.",
+"Constancias aprobadas":"Approved certificates","Constancia emitida en entorno de validación técnica. No sustituye permisos ni autorizaciones de la autoridad competente.":"Certificate issued in a technical validation environment. It does not replace permits or authorizations from the competent authority.",
+"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES":"VALIDATION CERTIFICATE · NOT AN OFFICIAL AUTHORIZATION",
+"ESCANEA PARA":"SCAN TO","VERIFICAR":"VERIFY",
+"Establecimiento":"Business","Actividad":"Activity","Responsable":"Responsible person","Ciudad / dirección":"City / address","Área":"Area",
+"Expediente enviado. La entidad revisora recibió un correo seguro.":"Application submitted. The reviewer received a secure email.",
+"Expediente guardado, pero no se pudo notificar al revisor:":"Application saved, but the reviewer could not be notified:",
+"El PDF aún no está disponible. Actualiza el estado del expediente.":"The PDF is not available yet. Refresh the application status.",
+"Registro blockchain pendiente:":"Blockchain registration pending:",
+"Revisa los datos del expediente.":"Review the application details.",
+"Expediente aprobado. Preparando certificados.":"Application approved. Preparing certificates.",
+"Certificados registrados en blockchain y disponibles para imprimir.":"Certificates registered on blockchain and ready to print."
+"Constancia de seguridad y señalética":"Safety and signage certificate","Constancia de revisión sanitaria y actividad":"Sanitary and activity review certificate"
 });
 export function getLanguage(){return localStorage.getItem("causa.language")==="en"?"en":"es";}
 export function setLanguage(lang){localStorage.setItem("causa.language",lang==="en"?"en":"es");applyLanguage();}
