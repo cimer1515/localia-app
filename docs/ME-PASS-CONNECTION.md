@@ -1,5 +1,7 @@
 # CAUSA · ME Pass wallet connection
 
+> **Historical Testnet instructions — do not use for the current Causa setup.** The chain ID 400 and Testnet RPC below are not Mainnet settings. Wallet connection in the app is disabled until Meta Earth confirms the official Mainnet EVM RPC, numeric chain ID, and Open Platform flow.
+
 ## What is prepared in the app
 - A dedicated **Conectar ME Pass a ME Network** button is shown in the CAUSA demo.
 - The app detects EIP-1193 providers and EIP-6963 announced wallets, prioritizing providers identified as ME Pass / Meta Earth.

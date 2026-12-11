@@ -10,18 +10,11 @@ const registryAbi = [
   "function revokeCredential(bytes32 credentialId)"
 ];
 
-// Meta Earth JS SDK's published EVM testnet configuration: chain ID 400.
+// Causa hackathon integration is restricted to ME Network Testnet (EVM chain ID 400).
 // Wallet connection uses the wallet's EIP-1193 provider; never import keys or request a seed phrase.
 const expectedChainId = getMEChainId(import.meta.env);
 const expectedIssuer = import.meta.env.VITE_ME_ISSUER_WALLET || "";
 const registryAddress = import.meta.env.VITE_CAUSA_REGISTRY_ADDRESS || "";
-const network = {
-  chainId: "0x190",
-  chainName: "Meta Earth Testnet (EVM)",
-  nativeCurrency: { name: "MEC", symbol: "MEC", decimals: 18 },
-  rpcUrls: [import.meta.env.VITE_ME_EVM_RPC_URL || "https://beta-hub-8545.explorer-testnet.me"],
-  blockExplorerUrls: ["https://www.explorer-testnet.me/"]
-};
 
 let browserProvider;
 let walletProvider;
@@ -66,7 +59,7 @@ async function discoverWalletProvider() {
 
 async function ensureMEChain(provider) {
   const targetId = expectedChainId;
-  if (!Number.isInteger(targetId) || targetId <= 0) throw new Error("Chain ID de ME Network inválido.");
+  if (!Number.isSafeInteger(targetId) || targetId <= 0) throw new Error("La conexión ME Network requiere ME Network Testnet (EVM chain ID 400).");
   const targetHex = "0x" + targetId.toString(16);
   let current = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
   if (current === targetId) return current;
@@ -75,16 +68,10 @@ async function ensureMEChain(provider) {
     await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: targetHex }] });
   } catch (switchError) {
     if (Number(switchError?.code) !== 4902) {
-      if (Number(switchError?.code) === 4001) throw new Error("Cancelaste el cambio de red en ME Pass. Selecciona Meta Earth Testnet y vuelve a conectar.");
+      if (Number(switchError?.code) === 4001) throw new Error("Cancelaste el cambio de red en ME Pass. Vuelve a intentarlo para conectar ME Network Testnet.");
       throw new Error(switchError?.message || "No se pudo cambiar a la red ME Network.");
     }
-    if (targetId !== 400) throw new Error("ME Network no está añadida en ME Pass. Añade la red EVM oficial y vuelve a conectar.");
-    try {
-      await provider.request({ method: "wallet_addEthereumChain", params: [{ ...network, chainId: targetHex }] });
-      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: targetHex }] });
-    } catch (addError) {
-      throw new Error(addError?.message || "ME Pass no pudo añadir automáticamente Meta Earth Testnet. Añade la red EVM oficial en ME Pass y vuelve a conectar.");
-    }
+    throw new Error("ME Network Testnet (Chain ID 400) todavía no está añadida en ME Pass. Añade la red Testnet oficial y vuelve a intentarlo.");
   }
   current = Number.parseInt(await provider.request({ method: "eth_chainId" }), 16);
   if (current !== targetId) throw new Error("La wallet no quedó conectada a la red ME Network esperada.");
@@ -120,6 +107,7 @@ async function activateProvider(provider, info, address, switchNetwork = true) {
 
 /** Reacquires a previously authorized wallet without showing a permission prompt. */
 export async function restoreMEWalletConnection() {
+  if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) return null;
   try {
     const { provider, info } = await discoverWalletProvider();
     const accounts = await provider.request({ method: "eth_accounts" });
@@ -133,6 +121,7 @@ export async function restoreMEWalletConnection() {
 }
 
 export async function connectMEWallet() {
+  if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) throw new Error("La conexión ME Pass está limitada a ME Network Testnet (EVM Chain ID 400).");
   if (walletProvider && connectedAddress) {
     const existing = await walletProvider.request({ method: "eth_accounts" });
     if (existing?.[0] && existing[0].toLowerCase() === connectedAddress.toLowerCase()) {

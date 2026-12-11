@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { JsonRpcProvider, Wallet, Contract, formatEther } from "npm:ethers@6.17.0";
 
 const headers = {
@@ -16,25 +17,58 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   if (req.method !== "GET") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers });
 
-  const privateKey = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
+  const privateKeyRaw = Deno.env.get("CAUSA_SIGNER_PRIVATE_KEY") || "";
   const rpcUrl = Deno.env.get("ME_EVM_RPC_URL") || "";
-  const expectedChainId = Number(Deno.env.get("ME_EVM_CHAIN_ID") || "400");
-  const registryAddress = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
-  const txValueWei = Deno.env.get("ME_TX_VALUE_WEI") || "1000000000000";
+  const expectedChainIdRaw = Deno.env.get("ME_EVM_CHAIN_ID") || "";
+  const networkMode = Deno.env.get("ME_EVM_NETWORK") || "";
+  const registrySecret = Deno.env.get("ME_CAUSA_REGISTRY_ADDRESS") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const missingSecrets = [
-    !privateKey && "CAUSA_SIGNER_PRIVATE_KEY",
+    !privateKeyRaw && "CAUSA_SIGNER_PRIVATE_KEY",
     !rpcUrl && "ME_EVM_RPC_URL",
-    !registryAddress && "ME_CAUSA_REGISTRY_ADDRESS"
+    networkMode !== "testnet" && "ME_EVM_NETWORK=testnet",
+    expectedChainIdRaw !== "400" && "ME_EVM_CHAIN_ID=400",
+    rpcUrl !== "http://118.175.0.249:8545" && "ME_EVM_RPC_URL=http://118.175.0.249:8545",
+    !supabaseUrl && "SUPABASE_URL",
+    !serviceKey && "SUPABASE_SERVICE_ROLE_KEY"
   ].filter(Boolean);
 
   if (missingSecrets.length) return new Response(JSON.stringify({ ready: false, missingSecrets }), { headers });
 
+  const privateKey = privateKeyRaw.startsWith("0x") ? privateKeyRaw : "0x" + privateKeyRaw;
+  if (!/^0x[0-9a-fA-F]{64}$/.test(privateKey)) {
+    return new Response(JSON.stringify({ ready: false, error: "CAUSA_SIGNER_PRIVATE_KEY must be a 32-byte hexadecimal EVM private key." }), { status: 503, headers });
+  }
+
   try {
-    const provider = new JsonRpcProvider(rpcUrl, expectedChainId);
-    const wallet = new Wallet(privateKey, provider);
+    const provider = new JsonRpcProvider(rpcUrl, 400, { staticNetwork: true });
     const network = await provider.getNetwork();
-    const code = await provider.getCode(registryAddress);
+    if (Number(network.chainId) !== 400) {
+      return new Response(JSON.stringify({ ready: false, error: "RPC endpoint is not ME Network Testnet (Chain ID 400)." }), { status: 409, headers });
+    }
+
+    const wallet = new Wallet(privateKey, provider);
     const balance = await provider.getBalance(wallet.address);
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: config, error: configError } = await db.from("causa_network_config").select("value").eq("key", "registry_address").maybeSingle();
+    if (configError) throw new Error("Could not read CAUSA network configuration.");
+    const registryAddress = registrySecret || config?.value || "";
+
+    if (!registryAddress) {
+      return new Response(JSON.stringify({
+        ready: false,
+        network: "ME Network Testnet",
+        walletAddress: wallet.address,
+        chainId: 400,
+        balanceWei: balance.toString(),
+        balanceNative: formatEther(balance),
+        missingSecrets: ["ME_CAUSA_REGISTRY_ADDRESS (deploy registry first)"],
+        note: "Read-only check. The EVM address is derived locally by the server; this function never signs or sends transactions."
+      }), { headers });
+    }
+
+    const code = await provider.getCode(registryAddress);
     const contractConfigured = code !== "0x";
     let authorizedIssuer: boolean | null = null;
     let contractOwner: string | null = null;
@@ -53,15 +87,14 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const chainId = Number(network.chainId);
     return new Response(JSON.stringify({
-      ready: chainId === expectedChainId && contractConfigured && authorizedIssuer === true,
+      ready: Number(network.chainId) === 400 && contractConfigured && authorizedIssuer === true,
+      network: "ME Network Testnet",
       walletAddress: wallet.address,
-      chainId,
-      expectedChainId,
+      chainId: 400,
+      expectedChainId: 400,
       balanceWei: balance.toString(),
       balanceNative: formatEther(balance),
-      txValueWei,
       registryAddress,
       contractConfigured,
       authorizedIssuer,
@@ -73,6 +106,6 @@ Deno.serve(async (req: Request) => {
       ready: false,
       error: error instanceof Error ? error.message : "Configuration check failed",
       note: "Never send a private key in a request."
-    }), { headers });
+    }), { status: 400, headers });
   }
 });

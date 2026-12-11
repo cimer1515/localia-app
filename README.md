@@ -69,22 +69,23 @@ Después de que la entidad demo aprueba y se generan las constancias, el panel m
 
 Esto es un registro blockchain real cuando la transacción se confirma. La aprobación sigue siendo simulada y cada documento se marca **DEMO · NO OFICIAL**.
 
-### Configuración obligatoria antes de activar mainnet
+### Configuración ME Network Testnet para el hackathon
 
-La documentación oficial confirma que ME Network mainnet es compatible con EVM, pero el SDK oficial indica que las operaciones EVM de mainnet necesitan un RPC y un EVM chain ID explícitos. La guía pública que revisamos no proporciona de forma verificable el endpoint EVM mainnet ni el chain ID numérico actual; el chain ID Hub `me-chain` no es un número EVM. No inventes esos valores.
+Causa utiliza exclusivamente ME Network Testnet para la demostración del hackathon. El SDK oficial de Meta Earth publica estos parámetros EVM:
+- RPC: `http://118.175.0.249:8545`
+- Chain ID: `400`
+- Token de gas: MEC de prueba
 
-Solicita al equipo de Meta Earth los datos oficiales de EVM mainnet y configura localmente:
+Configura en el archivo local `.env` y en Supabase Edge Function Secrets:
+- `ME_EVM_NETWORK=testnet`
+- `ME_EVM_RPC_URL=http://118.175.0.249:8545`
+- `ME_EVM_CHAIN_ID=400`
+- `CAUSA_SIGNER_PRIVATE_KEY`: clave privada de la wallet EVM de Causa, solo como secreto del backend.
+- `ME_CAUSA_REGISTRY_ADDRESS`: dirección del contrato después de desplegarlo y verificarlo en Testnet.
 
-- `ME_EVM_RPC_URL`: RPC HTTPS EVM mainnet oficial para desplegar.
-- `ME_EVM_CHAIN_ID`: chain ID numérico EVM mainnet confirmado.
-- `ME_DEPLOYER_PRIVATE_KEY`: clave de una wallet de despliegue, solo en tu archivo local `.env`; nunca la compartas ni la subas a GitHub.
-- `VITE_ME_EVM_CHAIN_ID`: el mismo chain ID numérico, para validar la wallet en el navegador.
-- `VITE_CAUSA_REGISTRY_ADDRESS`: dirección del contrato después de desplegarlo en mainnet.
+La wallet necesita MEC de prueba para pagar el gas. El contrato que utiliza la función de emisión es `contracts/CausaCredentialRegistry.sol`. En cadena solo se registran IDs opacos y hashes SHA-256; nunca nombres, números de identificación, direcciones del local ni archivos personales.
 
-El registro requiere una wallet con fondos para gas y una dirección autorizada en el contrato. El deployer es el primer emisor autorizado. Si usarás otra wallet, el owner debe autorizarla.
-
-El contrato Solidity está en `contracts/LocaliaCredentialRegistry.sol`. Registra solo IDs opacos y hashes; nunca nombres, números de identificación, direcciones del local ni archivos personales.
-
+La integración de blockchain es una prueba de hackathon: la aprobación de la entidad demo sigue siendo simulada y los documentos deben identificarse como demostrativos, no oficiales.
 ## Desarrollo
 
 - Frontend: JavaScript + Vite
