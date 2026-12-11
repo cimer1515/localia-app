@@ -1,8 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" role="img" aria-labelledby="title desc">
-  <title id="title">CAUSA</title>
-  <desc id="desc">Logotipo de CAUSA: símbolo geométrico de verificación y nombre de la marca.</desc>
-  <rect x="4" y="8" width="84" height="84" rx="22" fill="#0B1F3A"/>
-  <path d="M27 51l15 15 27-32" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M42 22h24" stroke="#7DB8FF" stroke-width="5" stroke-linecap="round"/>
-  <text x="108" y="67" fill="#0B1F3A" font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="700" letter-spacing="5">CAUSA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 620" role="img" aria-labelledby="title desc">
+<title id="title">Causa</title><desc id="desc">Logotipo Causa con una C azul envolvente y un documento certificado con sello de verificación.</desc>
+<defs>
+ <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12b7ff"/><stop offset=".48" stop-color="#075de9"/><stop offset="1" stop-color="#00308f"/></linearGradient>
+ <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b1f4b"/><stop offset="1" stop-color="#071a42"/></linearGradient>
+</defs>
+<path d="M402 104a160 160 0 1 0 3 242l-45-46a98 98 0 1 1-2-151z" fill="url(#c)"/>
+<path d="M393 111a153 153 0 0 0-236 4c62-40 152-39 214 5l-54 56 42 42 66-66z" fill="#10a8ff" opacity=".95"/>
+<path d="M398 356a158 158 0 0 1-237 0c67 41 153 38 211-6l-39-39 42-42 67 66z" fill="#075de9"/>
+<rect x="170" y="158" width="160" height="180" rx="24" fill="#061d50" stroke="#0a48b6" stroke-width="7"/>
+<rect x="190" y="179" width="120" height="135" rx="9" fill="#071a42"/>
+<path d="M211 211h80M211 244h58M211 277h45" stroke="#075de9" stroke-width="12" stroke-linecap="round"/>
+<circle cx="329" cy="286" r="52" fill="#071b49" stroke="#006be9" stroke-width="7"/>
+<path d="m304 286 18 18 36-39" fill="none" stroke="#0875ed" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m297 330-16 42 30-12 16 27 17-46M354 330l19 42-31-12-15 27-16-46" fill="#075de9"/>
+<text x="260" y="530" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="112" font-weight="800" letter-spacing="-6" fill="url(#word)">Causa</text>
 </svg>

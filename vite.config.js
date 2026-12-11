@@ -10,6 +10,7 @@ export default defineConfig({
         demo: resolve(process.cwd(), "demo.html"),
         verify: resolve(process.cwd(), "verify.html"),
         admin: resolve(process.cwd(), "admin.html"),
+        review: resolve(process.cwd(), "review.html"),
         legal: resolve(process.cwd(), "legal.html")
       }
     }

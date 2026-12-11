@@ -6,3 +6,15 @@ verify_jwt = false
 
 [functions.manage-certificates]
 verify_jwt = true
+
+[functions.submit-demo-review]
+verify_jwt = false
+
+[functions.review-demo-case]
+verify_jwt = true
+
+[functions.issue-approved-demo]
+verify_jwt = true
+
+[functions.get-demo-review-status]
+verify_jwt = false

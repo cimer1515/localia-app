@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1f3a"><title>Revisión de expedientes · Causa</title></head>
+<body><main id="review-root" class="review-wrap">
+<header><a href="/"><img src="/assets/causa-logo.svg" alt="Causa"></a><span>Entidad revisora · Causa</span></header>
+<h1>Revisión de expediente</h1><p>Acceso privado para la cuenta revisora autorizada.</p>
+<div id="review-notice" class="notice">Comprobando sesión y expediente…</div>
+<section class="card"><h2>Datos enviados</h2><div id="case-data"></div>
+<label>Observaciones para el solicitante<textarea id="review-note" rows="4" placeholder="Indica los datos que debe corregir o el motivo del rechazo."></textarea></label>
+<div id="review-actions" class="actions" hidden><button id="approve">Aprobar y registrar certificados</button><button id="corrections" class="secondary">Solicitar correcciones</button><button id="reject" class="danger">Rechazar expediente</button></div>
+<button id="retry-issue" hidden>Reintentar registro blockchain</button><div id="issue-result" class="notice"></div>
+</section></main><script type="module" src="/src/review.js"></script></body></html>
