@@ -13,6 +13,8 @@ async function id(type){const digest=new Uint8Array(await crypto.subtle.digest("
 function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(s);}
 async function makePdf(type,row,certificateId){
  const b=row.business_data||{},d=row.supporting_data||{},lang=b.language==="en"?"en":"es",pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]);
+ const stableDate=new Date(row.reviewed_at||"2026-01-01T00:00:00.000Z");
+ pdf.setCreationDate(stableDate);pdf.setModificationDate(stableDate);pdf.setCreator("CAUSA");pdf.setProducer("CAUSA");pdf.setTitle(type.title);pdf.setSubject("Constancia de expediente aprobado por la entidad revisora");
  const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  page.drawRectangle({x:0,y:700,width:595.28,height:141.89,color:rgb(.04,.12,.23)});
  page.drawText("CAUSA",{x:42,y:786,size:27,font:bold,color:rgb(1,1,1)});
