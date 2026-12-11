@@ -16,7 +16,7 @@ Deno.serve(async(req)=>{
   const b=await req.json(),caseId=String(b.caseId||""),items=b.certificates;
   if(!/^[0-9a-f-]{36}$/i.test(caseId)||!Array.isArray(items)||items.length!==2)return reply({error:"Se requieren exactamente los dos certificados de Causa."},400);
   const {data:caseRow,error:caseError}=await db.from("causa_demo_reviews").select("id,status,business_data,supporting_data,plan_cells,plan_notes,reviewed_by").eq("id",caseId).maybeSingle();
-  if(caseError||!caseRow||!["approved","issued"].includes(caseRow.status))return reply({error:"El expediente no está aprobado por la entidad."},403);
+  if(caseError||!caseRow||!["approved","issued"].includes(caseRow.status)||caseRow.reviewed_by!==user.id)return reply({error:"El expediente no está aprobado por la entidad."},403);
   if(caseRow.status==="issued"){
    const existing=await db.from("causa_certificates").select("certificate_id,document_hash,tx_hash,credential_id,registry_address,chain_id").contains("certificate_data",{reviewCaseId:caseId});
    if(!existing.error&&existing.data?.length===2)return reply({issued:true,alreadyIssued:true,certificates:existing.data});
