@@ -4,38 +4,38 @@ import { supabase, createCertificateVerificationUrl } from "./supabase.js";
 import "./review.css";
 const $=s=>document.querySelector(s),root=$("#review-root"),caseId=new URLSearchParams(location.search).get("case");
 const types=[
- {key:"safety",title:"Constancia de seguridad y señalética",scope:"Distribución, señalización y circulación del local"},
- {key:"sanitary",title:"Constancia de revisión sanitaria y actividad",scope:"Actividad declarada y preparación del establecimiento"}
+ {key:"safety",title:"Constancia de seguridad y señalética",titleEn:"Safety and signage certificate",scope:"Distribución, señalización y circulación del local"},
+ {key:"sanitary",title:"Constancia de revisión sanitaria y actividad",titleEn:"Sanitary and activity review certificate",scope:"Actividad declarada y preparación del establecimiento"}
 ];
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const say=(m,error=false)=>{const n=$("#review-notice");n.textContent=m;n.className="notice"+(error?" error":"");};
 async function id(type){const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(caseId+"|"+type)));return "CAUSA-CERT-"+Array.from(digest.slice(0,18),x=>x.toString(16).padStart(2,"0")).join("");}
 function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(s);}
 async function makePdf(type,row,certificateId){
- const b=row.business_data||{},d=row.supporting_data||{},pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]);
+ const b=row.business_data||{},d=row.supporting_data||{},lang=b.language==="en"?"en":"es",pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]);
  const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  page.drawRectangle({x:0,y:700,width:595.28,height:141.89,color:rgb(.04,.12,.23)});
  page.drawText("CAUSA",{x:42,y:786,size:27,font:bold,color:rgb(1,1,1)});
- page.drawText("CONSTANCIA DIGITAL CAUSA",{x:42,y:759,size:10,font:bold,color:rgb(.72,.84,1)});
- page.drawText("REVISIÓN DEL EXPEDIENTE REGISTRADA",{x:42,y:731,size:10,font:bold,color:rgb(1,.82,.54)});
- page.drawText(type.title,{x:42,y:666,size:16,font:bold,color:rgb(.07,.18,.31)});
- page.drawText("Constancia emitida en entorno de validación técnica. No sustituye permisos oficiales.",{x:42,y:642,size:8,font,color:rgb(.65,.25,.16)});
- const fields=[["ESTABLECIMIENTO",b.businessName],["ACTIVIDAD",b.activity],["RESPONSABLE",b.owner],["CIUDAD",b.city],["DIRECCIÓN",b.address],["ÁREA DECLARADA",String(b.area||"")+" m²"],["REFERENCIAS",type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[d.ownerId,d.addressProof].filter(Boolean).join(" · ")],["OBSERVACIONES",row.plan_notes||""]];
+ page.drawText(lang==="en"?"CAUSA DIGITAL CERTIFICATE":"CONSTANCIA DIGITAL CAUSA",{x:42,y:759,size:10,font:bold,color:rgb(.72,.84,1)});
+ page.drawText(lang==="en"?"APPLICATION REVIEW RECORDED":"REVISIÓN DEL EXPEDIENTE REGISTRADA",{x:42,y:731,size:10,font:bold,color:rgb(1,.82,.54)});
+ page.drawText(lang==="en"?type.titleEn:type.title,{x:42,y:666,size:16,font:bold,color:rgb(.07,.18,.31)});
+ page.drawText(lang==="en"?"Certificate issued in a technical validation environment. It does not replace official permits.":"Constancia emitida en entorno de validación técnica. No sustituye permisos oficiales.",{x:42,y:642,size:8,font,color:rgb(.65,.25,.16)});
+ const fields=lang==="en"?[["BUSINESS",b.businessName],["ACTIVITY",b.activity],["RESPONSIBLE PERSON",b.owner],["CITY",b.city],["ADDRESS",b.address],["DECLARED AREA",String(b.area||"")+" m²"],["REFERENCES",type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[d.ownerId,d.addressProof].filter(Boolean).join(" · ")],["NOTES",row.plan_notes||""]]:[["ESTABLECIMIENTO",b.businessName],["ACTIVIDAD",b.activity],["RESPONSABLE",b.owner],["CIUDAD",b.city],["DIRECCIÓN",b.address],["ÁREA DECLARADA",String(b.area||"")+" m²"],["REFERENCIAS",type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[d.ownerId,d.addressProof].filter(Boolean).join(" · ")],["OBSERVACIONES",row.plan_notes||""]];
  let y=604;for(const [label,value] of fields){page.drawText(label,{x:42,y,size:8,font:bold,color:rgb(.42,.5,.6)});y-=15;const words=String(value||"—").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").split(/\s+/);let line="";for(const word of words){const next=line?line+" "+word:word;if(font.widthOfTextAtSize(next,11)>340&&line){page.drawText(line,{x:42,y,size:11,font,color:rgb(.12,.2,.3)});y-=16;line=word;}else line=next;}if(line){page.drawText(line,{x:42,y,size:11,font,color:rgb(.12,.2,.3)});y-=16;}y-=10;}
  const qr=await QRCode.toDataURL(createCertificateVerificationUrl(certificateId),{width:300,margin:1});
  const raw=atob(qr.split(",")[1]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),image=await pdf.embedPng(bytes);
  page.drawImage(image,{x:410,y:220,width:135,height:135});
- page.drawText("ESCANEA PARA VERIFICAR",{x:408,y:203,size:8,font:bold,color:rgb(.1,.2,.3)});
+ page.drawText(lang==="en"?"SCAN TO VERIFY":"ESCANEA PARA VERIFICAR",{x:408,y:203,size:8,font:bold,color:rgb(.1,.2,.3)});
  page.drawText("ID: "+certificateId,{x:42,y:125,size:8,font,color:rgb(.35,.42,.52)});
  page.drawText("SHA-256 y estado blockchain verificables mediante el QR.",{x:42,y:108,size:8,font,color:rgb(.35,.42,.52)});
  page.drawRectangle({x:30,y:40,width:535,height:42,borderColor:rgb(.78,.28,.22),borderWidth:1});
- page.drawText("CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:8,font:bold,color:rgb(.65,.2,.16)});
+ page.drawText(lang==="en"?"VALIDATION CERTIFICATE · NOT AN OFFICIAL AUTHORIZATION":"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:8,font:bold,color:rgb(.65,.2,.16)});
  return new Uint8Array(await pdf.save());
 }
 async function buildCertificates(row){
  const list=[];
  for(const type of types){
-  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateKey:type.key,certificateType:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
+  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateKey:type.key,certificateKey:type.key,certificateType:row.business_data?.language==="en"?type.titleEn:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
   const bytes=await makePdf(type,row,certificateId),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   list.push({certificateId,documentHash:hash,pdfBase64:b64(bytes),certificateData:data});
  }
