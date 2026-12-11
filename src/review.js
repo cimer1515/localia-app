@@ -35,7 +35,7 @@ async function makePdf(type,row,certificateId){
 async function buildCertificates(row){
  const list=[];
  for(const type of types){
-  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateType:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
+  const certificateId=await id(type.key),data={certificateId,reviewCaseId:caseId,certificateKey:type.key,certificateType:type.title,businessName:row.business_data.businessName,activity:row.business_data.activity,owner:row.business_data.owner,city:row.business_data.city,address:row.business_data.address,area:row.business_data.area,references:type.key==="safety"?Object.values(row.plan_cells||{}).join(", "):[row.supporting_data?.ownerId,row.supporting_data?.addressProof].filter(Boolean).join(" · "),notes:row.plan_notes||"",issuer:"CAUSA · Plataforma de gestión documental",status:"DEMO_APPROVED",approvedAt:row.reviewed_at||new Date().toISOString(),approvalMode:"demo"};
   const bytes=await makePdf(type,row,certificateId),hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   list.push({certificateId,documentHash:hash,pdfBase64:b64(bytes),certificateData:data});
  }
