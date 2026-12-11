@@ -21,16 +21,22 @@ Deno.serve(async(req)=>{
    const existing=await db.from("causa_certificates").select("certificate_id,document_hash,tx_hash,credential_id,registry_address,chain_id").contains("certificate_data",{reviewCaseId:caseId});
    if(!existing.error&&existing.data?.length===2)return reply({issued:true,alreadyIssued:true,certificates:existing.data});
   }
-  const results=[];
+  const results=[],seen=new Set();
   for(const item of items){
    const id=String(item.certificateId||""),documentHash=String(item.documentHash||"").toLowerCase(),pdfBase64=String(item.pdfBase64||""),data=item.certificateData;
-   if(!/^CAUSA-CERT-[a-f0-9]{36}$/i.test(id)||!/^[a-f0-9]{64}$/.test(documentHash)||!pdfBase64||!data||data.reviewCaseId!==caseId||data.approvalMode!=="demo"||data.status!=="DEMO_APPROVED")return reply({error:"Certificado no válido o no vinculado a la aprobación."},400);
+   const certKey=String(data?.certificateKey||"");
+   if(!["safety","sanitary"].includes(certKey)||seen.has(certKey)||!/^CAUSA-CERT-[a-f0-9]{36}$/i.test(id)||!/^[a-f0-9]{64}$/.test(documentHash)||!pdfBase64||!data||data.reviewCaseId!==caseId||data.approvalMode!=="demo"||data.status!=="DEMO_APPROVED"||data.businessName!==caseRow.business_data.businessName||data.activity!==caseRow.business_data.activity)return reply({error:"Certificado no válido o no vinculado a la aprobación."},400);
+   const expectedBytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(caseId+"|"+certKey)));
+   const expectedId="CAUSA-CERT-"+Array.from(expectedBytes.slice(0,18),x=>x.toString(16).padStart(2,"0")).join("");
+   if(id!==expectedId)return reply({error:"El identificador del certificado no corresponde a este expediente."},400);
+   seen.add(certKey);
    const bytes=decode(pdfBase64);if(bytes.length<100||bytes.length>1000000||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-"||await hash(bytes)!==documentHash)return reply({error:"El PDF no coincide con su SHA-256."},400);
    const response=await fetch(url+"/functions/v1/register-certificate",{method:"POST",headers:{"Authorization":"Bearer "+jwt,"apikey":key,"Content-Type":"application/json"},body:JSON.stringify({certificateId:id,documentHash,certificatePdfBase64:pdfBase64,certificateData:data})});
    const result=await response.json().catch(()=>({error:"Respuesta inválida del emisor."}));
    if(!response.ok||!result.stored||!result.blockchainRegistered)return reply({error:result.error||"No se confirmó el registro blockchain.",certificateId:id,details:result},response.status||400);
    results.push({certificateId:id,documentHash,txHash:result.contractTxHash,credentialId:result.credentialId,registryAddress:result.registryAddress,chainId:result.chainId});
   }
+  if(seen.size!==2)return reply({error:"Falta uno de los dos tipos de certificado."},400);
   await db.from("causa_demo_reviews").update({status:"issued",updated_at:new Date().toISOString()}).eq("id",caseId).eq("status","approved");
   return reply({issued:true,certificates:results});
  }catch(e){console.error("issue-approved-demo",e instanceof Error?e.message:"unknown");return reply({error:e instanceof Error?e.message:"No se pudieron emitir los certificados."},400);}
