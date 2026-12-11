@@ -14,7 +14,7 @@ Deno.serve(async(req)=>{
   if(error||!row)return reply({error:"No se encontró el expediente o el enlace no es válido."},404);
   let certificates=[];
   if(row.status==="issued"){
-   const {data:records}=await db.from("causa_certificates").select("certificate_id,document_hash,tx_hash,contract_tx_hash,credential_id,registry_address,chain_id,storage_path").contains("certificate_data",{reviewCaseId:id});
+   const {data:records}=await db.from("causa_certificates").select("certificate_id,document_hash,tx_hash,contract_tx_hash,credential_id,registry_address,chain_id,storage_path,certificate_data").contains("certificate_data",{reviewCaseId:id});
    for(const item of records||[]){
     const {data:signed}=await db.storage.from("causa-certificates").createSignedUrl(item.storage_path,600);
     certificates.push({...item,pdfUrl:signed?.signedUrl||null});
