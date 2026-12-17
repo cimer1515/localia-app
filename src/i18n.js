@@ -122,6 +122,49 @@ Object.assign(en,{
   "Versión de prototipo: 0.2 · Fecha: 28 de noviembre de 2026 · No constituye asesoría jurídica ni una garantía de cumplimiento total.": "Prototype version: 0.2 · Date: November 28, 2026 · This is not legal advice or a guarantee of full compliance.",
   "CAUSA · Hackathon HARBOR · Entorno de validación técnica": "CAUSA · HARBOR Hackathon · Technical validation environment"
 });
+
+Object.assign(en,{
+  "CAUSA · Términos y privacidad": "CAUSA · Terms and Privacy",
+  "CAUSA · Expedientes y certificados digitales": "CAUSA · Digital Applications and Certificates",
+  "Acceso administrativo": "Admin access",
+  "Cargando CAUSA…": "Loading CAUSA…",
+  "Baño": "Bathroom",
+  "Caja / atención": "Checkout / service desk",
+  "Área de clientes": "Customer area",
+  "Salida": "Exit",
+  "Extintor": "Fire extinguisher",
+  "Primeros auxilios": "First aid",
+  "Distribución, señalización y circulación del local": "Premises layout, signage and circulation",
+  "Actividad declarada y preparación del establecimiento": "Declared activity and premises preparation",
+  "Salida / evacuación": "Exit / evacuation",
+  "Botiquín / primeros auxilios": "First-aid kit / first aid",
+  "CAUSA · PLANO ARQUITECTÓNICO": "CAUSA · PREMISES LAYOUT",
+  "Distribución personalizada del establecimiento": "Custom premises layout",
+  "Esquema de referencia · verificar recorridos y equipos con un técnico competente.": "Reference layout · routes and equipment must be checked by a qualified professional.",
+  "En revisión por la entidad revisora.": "Under review by the reviewing entity.",
+  "Correcciones enviadas. El expediente vuelve a revisión y espera la decisión de la entidad.": "Corrections submitted. The application is back under review and awaiting the entity’s decision.",
+  "OBSERVACIÓN DE LA ENTIDAD:": "REVIEWER'S NOTE:",
+  "Revisa la información señalada.": "Review the information indicated.",
+  "Completa nombre, actividad, ciudad, dirección, responsable y área para ver los formatos personalizados.": "Enter the business name, activity, city, address, responsible person and area to preview the customized forms.",
+  "Ciudad / dirección": "City / address",
+  "Observación / última corrección:": "Review note / latest correction:",
+  "Solicitar corrección": "Request correction",
+  "Escribe qué dato o documento debe corregir el solicitante.": "Describe which information or document the applicant must correct.",
+  "Observación enviada al solicitante. El expediente no está aprobado.": "Review note sent to the applicant. The application is not approved.",
+  "Aprobación guardada. Registro blockchain pendiente: ": "Approval saved. Blockchain registration pending: ",
+  "Supabase no está conectado en esta app.": "Supabase is not connected in this app.",
+  "Supabase no confirmó el almacenamiento del certificado.": "Supabase did not confirm certificate storage.",
+  "CAUSA · Plataforma de gestión documental": "CAUSA · Document management platform",
+  "PDF generado. CAUSA continuará automáticamente con el registro blockchain y el almacenamiento en Supabase.": "PDF generated. CAUSA will continue automatically with blockchain registration and storage in Supabase.",
+  "No se confirmó el registro en ME Hub Mainnet: ": "Registration on ME Hub Mainnet was not confirmed: ",
+  "Primero registra el certificado en ME Hub Mainnet. Después podrás imprimirlo.": "Register the certificate on ME Hub Mainnet first. You can then print it.",
+  "El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para abrir el PDF.": "The browser blocked the print window. Allow pop-ups to open the PDF.",
+  "PDF abierto. Usa la opción Imprimir del visor para imprimir la constancia.": "PDF opened. Use the viewer’s Print option to print the certificate.",
+  "El expediente aún no está aprobado por la entidad revisora. Cuando se apruebe, aquí aparecerán las constancias.": "The application has not yet been approved by the reviewing entity. Certificates will appear here after approval.",
+  "El QR permite verificar la integridad y el registro.": "The QR code verifies document integrity and its blockchain record.",
+  "Guardar registro en blockchain": "Save blockchain record",
+  "Registrar en ME Hub Mainnet…": "Registering on ME Hub Mainnet…"
+});
 const originals=new WeakMap();
 let languageObserver=null;
 Object.assign(en,{
