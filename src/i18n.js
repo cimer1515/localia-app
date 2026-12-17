@@ -165,6 +165,43 @@ Object.assign(en,{
   "Guardar registro en blockchain": "Save blockchain record",
   "Registrar en ME Hub Mainnet…": "Registering on ME Hub Mainnet…"
 });
+
+Object.assign(en,{
+  "Ingresa los datos una sola vez. CAUSA prepara las constancias. La entidad revisora podrá solicitar correcciones o aprobar el expediente. Después, registra cada SHA-256 en ME Hub Mainnet con el botón correspondiente e imprime el documento.": "Enter the information once. CAUSA prepares the certificates. The reviewing entity may request corrections or approve the application. Then register each SHA-256 on ME Hub Mainnet using the corresponding button and print the document.",
+  "utiliza datos de ejemplo. Tras la aprobación, CAUSA genera los PDF y calcula sus SHA-256. Pulsa «Guardar registro en blockchain» en cada certificado: CAUSA registra la huella en ME Hub Mainnet y guarda el PDF en Supabase. Después podrás imprimirlo. El QR permite verificar la integridad y el registro. Estas constancias no sustituyen permisos ni autorizaciones de una autoridad competente.": "Use sample data. After approval, CAUSA generates the PDFs and calculates their SHA-256 hashes. Select “Save blockchain record” on each certificate: CAUSA registers the fingerprint on ME Hub Mainnet and stores the PDF in Supabase. You can then print it. The QR code verifies integrity and registration. These certificates do not replace permits or authorizations from a competent authority.",
+  "Selecciona las áreas que existen. Toca las celdas del plano para colocar o mover cada área.": "Select the areas in your premises. Tap the layout cells to place or move each area.",
+  "Toca y arrastra sobre los cuadritos para formar un rectángulo. En el celular, mantén presionado y desliza.": "Tap and drag across the grid to create a rectangle. On mobile, press and slide.",
+  "CAUSA propone ubicación de señales, extintor y botiquín según las áreas marcadas.": "CAUSA suggests locations for signs, a fire extinguisher, and a first-aid kit based on the selected areas.",
+  "Completa los campos obligatorios para generar la vista previa personalizada.": "Complete the required fields to generate a customized preview.",
+  "CAUSA prepara las constancias con los datos ingresados. Tras la aprobación, registra cada constancia en ME Hub Mainnet y guarda el PDF en Supabase mediante el botón correspondiente.": "CAUSA prepares certificates using the information entered. After approval, each certificate is registered on ME Hub Mainnet and its PDF is stored in Supabase using the corresponding button.",
+  "Panel de validación del expediente. La aprobación no sustituye la autorización de una autoridad competente.": "Application review panel. Approval does not replace authorization from a competent authority.",
+  "Los certificados aparecerán aquí cuando el expediente sea aprobado.": "Certificates will appear here once the application is approved.",
+  "Cuando la entidad revisora apruebe el expediente, cada certificado mostrará dos acciones: guardar su registro en blockchain e imprimirlo. El QR permitirá verificarlo.": "When the reviewing entity approves the application, each certificate will show two actions: save its blockchain record and print it. The QR code will allow verification.",
+  "Área o elemento que vas a dibujar": "Area or item to draw",
+  "Celda libre": "Empty cell",
+  "Plano cuadriculado interactivo": "Interactive grid layout",
+  "🟦 Área seleccionada": "🟦 Selected area",
+  "🟩 Ruta de circulación sugerida": "🟩 Suggested circulation route",
+  "🟥 Señalética referencial": "🟥 Reference signage",
+  "Imagen de distribución y seguridad": "Layout and safety image",
+  "Descargar imagen del plano (PNG)": "Download layout image (PNG)",
+  "Croquis ilustrativo de preparación. No es un plano técnico ni reemplaza la revisión profesional.": "Illustrative preparation sketch. It is not a technical plan and does not replace professional review.",
+  "Certificados y formatos generados": "Generated certificates and forms",
+  "Enviar expediente": "Submit application",
+  "Entidad revisora": "Reviewing entity",
+  "Datos del negocio": "Business details",
+  "Tipo de negocio *": "Business type *",
+  "Oficina / servicios": "Office / services",
+  "Otra actividad": "Other activity",
+  "Certificados y emisión": "Certificates and issuance",
+  "Legal y privacidad": "Legal & privacy",
+  "Nombre o razón social del responsable": "Controller’s name or legal entity name",
+  "domicilio": "address",
+  "correo de privacidad y ejercicio de derechos": "privacy and data rights email",
+  "Volver a la app ↗": "Back to app ↗",
+  "Acceso administrativo": "Admin access",
+  "Croquis generado con áreas y señalética propuesta": "Layout generated with proposed areas and signage"
+});
 const originals=new WeakMap();
 let languageObserver=null;
 Object.assign(en,{
