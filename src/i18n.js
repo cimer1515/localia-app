@@ -5,6 +5,81 @@ const en={
 "Expediente aprobado. Preparando certificados.":"Application approved. Preparing certificates.",
 "Certificados registrados en blockchain y disponibles para imprimir.":"Certificates registered on blockchain and ready to print.","Expediente aprobado. Las constancias estarán disponibles abajo.":"Application approved. Certificates will appear below.","El expediente aparecerá aquí después de enviarlo.":"Your application status will appear here after submission.","El expediente aún no está aprobado por la entidad revisora. Cuando se apruebe, aquí aparecerán las constancias.":"The application has not yet been approved. Certificates will appear here after approval."
 };
+
+Object.assign(en,{
+  "Administración": "Administration",
+  "Panel administrativo": "Admin panel",
+  "Acceso exclusivo para la cuenta autorizada de CAUSA.": "Access restricted to CAUSA’s authorized account.",
+  "Comprobando sesión segura…": "Checking secure session…",
+  "Iniciar sesión": "Sign in",
+  "Correo electrónico": "Email address",
+  "Contraseña": "Password",
+  "Entrar": "Sign in",
+  "Olvidé mi contraseña": "Forgot password",
+  "Recuperar contraseña": "Reset password",
+  "Enviaremos un enlace al correo registrado en la cuenta administradora.": "We will send a link to the email registered for the administrator account.",
+  "Enviar enlace de recuperación": "Send recovery link",
+  "Volver al inicio de sesión": "Back to sign in",
+  "Establecer nueva contraseña": "Set a new password",
+  "Elige una contraseña nueva de al menos 8 caracteres.": "Choose a new password with at least 8 characters.",
+  "Nueva contraseña": "New password",
+  "Repetir contraseña": "Confirm password",
+  "Guardar nueva contraseña": "Save new password",
+  "Configuración de Mainnet": "Mainnet settings",
+  "La cuenta se autentica con Supabase. El servidor comprueba además que el usuario esté inscrito en la lista privada de administradores de CAUSA.": "The account is authenticated with Supabase. The server also checks that the user is on CAUSA’s private administrator list.",
+  "El despliegue del contrato envía una transacción real en ME Hub Mainnet y consume MEC. No se ejecutará automáticamente.": "Deploying the contract sends a real transaction on ME Hub Mainnet and uses MEC. It will not run automatically.",
+  "Desplegar contrato CAUSA": "Deploy CAUSA contract",
+  "Cerrar sesión": "Sign out",
+  "La clave privada de la wallet permanece únicamente en los secretos del servidor. Nunca la introduzcas aquí.": "The wallet private key remains only in the server secrets. Never enter it here.",
+  "Supabase no está configurado. No es posible iniciar sesión.": "Supabase is not configured. Sign-in is unavailable.",
+  "Ocurrió un error inesperado.": "An unexpected error occurred.",
+  "Correo o contraseña incorrectos.": "Incorrect email or password.",
+  "El enlace de recuperación venció o ya fue utilizado. Solicita uno nuevo.": "The recovery link has expired or has already been used. Request a new one.",
+  "Sesión iniciada. El servidor verificará los permisos administrativos al ejecutar una acción.": "Signed in. The server will verify administrator permissions when an action is performed.",
+  "Escribe el correo de la cuenta administradora.": "Enter the administrator account email.",
+  "Ingresa con tu correo y contraseña.": "Sign in with your email and password.",
+  "Si el correo corresponde a una cuenta registrada, recibirás un enlace. Ábrelo en este mismo navegador para establecer la contraseña.": "If the email belongs to a registered account, you will receive a link. Open it in this same browser to set your password.",
+  "La contraseña debe tener al menos 8 caracteres.": "The password must contain at least 8 characters.",
+  "Las contraseñas no coinciden.": "The passwords do not match.",
+  "Contraseña actualizada correctamente. Ya puedes entrar con la nueva contraseña.": "Password updated. You can now sign in with your new password.",
+  "ATENCIÓN: esto desplegará el contrato CAUSA en ME Hub Mainnet y enviará una transacción real que consume MEC. ¿Confirmas que deseas continuar?": "WARNING: This will deploy the CAUSA contract on ME Hub Mainnet and send a real transaction using MEC. Do you want to continue?",
+  "Comprobando permisos, red, saldo y estimación de gas…": "Checking permissions, network, balance and estimated gas…",
+  "El servidor no confirmó el despliegue del contrato.": "The server did not confirm the contract deployment.",
+  "El contrato ya estaba desplegado.": "The contract was already deployed.",
+  "Contrato desplegado correctamente.": "Contract deployed successfully.",
+  "Sesión cerrada.": "Signed out.",
+  "Enlace de recuperación validado. Establece tu nueva contraseña.": "Recovery link validated. Set your new password.",
+  "El enlace de recuperación no es válido o venció. Solicita uno nuevo desde «Olvidé mi contraseña».": "The recovery link is invalid or expired. Request a new one using “Forgot password”.",
+  "CONSTANCIA DIGITAL CAUSA": "CAUSA DIGITAL CERTIFICATE",
+  "REVISIÓN DEL EXPEDIENTE REGISTRADA": "APPLICATION REVIEW RECORDED",
+  "Constancia emitida en entorno de validación técnica. No sustituye permisos ni autorizaciones de la autoridad competente.": "Certificate issued in a technical validation environment. It does not replace permits or authorizations from the competent authority.",
+  "Establecimiento": "Business",
+  "Ciudad": "City",
+  "Dirección": "Address",
+  "Área declarada": "Declared area",
+  "Referencias declaradas": "Declared references",
+  "Observaciones": "Notes",
+  "ESCANEA PARA": "SCAN TO",
+  "VERIFICAR": "VERIFY",
+  "La huella SHA-256 y el estado blockchain se consultan al escanear el QR.": "The SHA-256 fingerprint and blockchain status can be checked by scanning the QR code.",
+  "CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES": "VALIDATION CERTIFICATE · NOT AN OFFICIAL AUTHORIZATION",
+  "El PDF ya está registrado en Supabase.": "The PDF is already registered in Supabase.",
+  "El PDF ya está generado. CAUSA continuará con el registro y almacenamiento automático.": "The PDF has been generated. CAUSA will continue with registration and automatic storage.",
+  "Primero genera el PDF.": "Generate the PDF first.",
+  "Registrando en ME Hub Mainnet…": "Registering on ME Hub Mainnet…",
+  "Reintentar registro en blockchain": "Retry blockchain registration",
+  "El PDF aún no está disponible. Actualiza el estado del expediente.": "The PDF is not available yet. Refresh the application status.",
+  "PDF guardado en Supabase.": "PDF saved in Supabase.",
+  "Registro y almacenamiento pendientes.": "Registration and storage pending.",
+  "La entidad debe aprobar el expediente para iniciar la emisión automática.": "The reviewer must approve the application before automatic issuance can begin.",
+  "Registro guardado en blockchain": "Blockchain record saved",
+  "Guardar registro en blockchain": "Save blockchain record",
+  "Preparando certificado…": "Preparing certificate…",
+  "QR de verificación del certificado": "Certificate verification QR",
+  "No se pudo guardar en este navegador. Exporta o imprime el resumen de tu expediente.": "Could not save in this browser. Export or print your application summary.",
+  "Idioma / Language": "Language"
+});
+
 const originals=new WeakMap();
 let languageObserver=null;
 Object.assign(en,{
@@ -77,6 +152,10 @@ export function applyLanguage(){
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  for(const node of nodes){let rec=originals.get(node);if(!rec){rec={original:node.nodeValue,lastApplied:null};originals.set(node,rec);}else if(rec.lastApplied!==null&&node.nodeValue!==rec.lastApplied){rec.original=node.nodeValue;}const trim=rec.original.trim(),translated=lang==="en"?(en[trim]||trim):trim;rec.lastApplied=rec.original.replace(trim,translated);if(node.nodeValue!==rec.lastApplied)node.nodeValue=rec.lastApplied;}
  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{const key=el.getAttribute("data-i18n-placeholder");if(lang==="en"&&en[key])el.setAttribute("placeholder",en[key]);});
+ const attrs=["placeholder","title","aria-label","alt"];
+ document.querySelectorAll("*").forEach(el=>attrs.forEach(attr=>{const value=el.getAttribute(attr);if(!value)return;let rec=el.getAttribute("data-causa-original-"+attr);if(rec===null){rec=value;el.setAttribute("data-causa-original-"+attr,rec);}const translated=lang==="en"?(en[rec]||rec):rec;if(value!==translated)el.setAttribute(attr,translated);}));
+ if(document.title){const original=document.documentElement.getAttribute("data-causa-title-es")||document.title;if(lang==="es")document.documentElement.setAttribute("data-causa-title-es",document.title);document.title=lang==="en"?(en[original]||original):original;}
+ const selector=document.querySelector("#causa-language");if(selector)selector.value=lang;
 }
 export function mountLanguageSelector(container){
  if(!container||container.querySelector("#causa-language"))return;
