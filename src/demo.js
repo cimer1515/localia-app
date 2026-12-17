@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { supabase, createCertificateVerificationUrl } from "./supabase.js";
 import "./demo.css";
-import { mountLanguageSelector } from "./i18n.js";
+import { mountLanguageSelector, getLanguage } from "./i18n.js";
 
 const root=document.querySelector("#causa-demo");
 const STORAGE="causa.single-flow.demo.v2";
@@ -155,21 +155,21 @@ async function createCertificatePdf(type,certificateData){
  const pdf=await PDFDocument.create(),page=pdf.addPage([595.28,841.89]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  page.drawRectangle({x:0,y:700,width:595.28,height:141.89,color:rgb(0.04,0.12,0.23)});
  drawPdfText(page,"CAUSA",{x:42,y:786,size:27,font:bold,color:rgb(1,1,1)});
- drawPdfText(page,"CONSTANCIA DIGITAL CAUSA",{x:42,y:759,size:10,font:bold,color:rgb(0.72,0.84,1)});
- drawPdfText(page,"REVISIÓN DEL EXPEDIENTE REGISTRADA",{x:42,y:731,size:10,font:bold,color:rgb(1,0.82,0.54)});
+ drawPdfText(page,getLanguage()==="en"?"CAUSA DIGITAL CERTIFICATE":"CONSTANCIA DIGITAL CAUSA",{x:42,y:759,size:10,font:bold,color:rgb(0.72,0.84,1)});
+ drawPdfText(page,getLanguage()==="en"?"APPLICATION REVIEW RECORDED":"REVISIÓN DEL EXPEDIENTE REGISTRADA",{x:42,y:731,size:10,font:bold,color:rgb(1,0.82,0.54)});
  drawPdfText(page,type.title,{x:42,y:666,size:17,font:bold,color:rgb(0.07,0.18,0.31),maxWidth:510});
- drawPdfText(page,"Constancia emitida en entorno de validación técnica. No sustituye permisos ni autorizaciones de la autoridad competente.",{x:42,y:642,size:9,font,color:rgb(0.65,0.25,0.16)});
- let y=604;const fields=[["Establecimiento",certificateData.businessName],["Actividad",certificateData.activity],["Responsable",certificateData.owner],["Ciudad",certificateData.city],["Dirección",certificateData.address],["Área declarada",certificateData.area+" m²"],["Referencias declaradas",certificateData.references],["Observaciones",certificateData.notes]];
+ drawPdfText(page,getLanguage()==="en"?"Certificate issued in a technical validation environment. It does not replace permits or authorizations from the competent authority.":"Constancia emitida en entorno de validación técnica. No sustituye permisos ni autorizaciones de la autoridad competente.",{x:42,y:642,size:9,font,color:rgb(0.65,0.25,0.16)});
+ let y=604;const fields=getLanguage()==="en"?[["BUSINESS",certificateData.businessName],["ACTIVITY",certificateData.activity],["RESPONSIBLE PERSON",certificateData.owner],["CITY",certificateData.city],["ADDRESS",certificateData.address],["DECLARED AREA",certificateData.area+" m²"],["DECLARED REFERENCES",certificateData.references],["NOTES",certificateData.notes]]:[["Establecimiento",certificateData.businessName],["Actividad",certificateData.activity],["Responsable",certificateData.owner],["Ciudad",certificateData.city],["Dirección",certificateData.address],["Área declarada",certificateData.area+" m²"],["Referencias declaradas",certificateData.references],["Observaciones",certificateData.notes]];
  for(const [label,value] of fields){drawPdfText(page,label.toUpperCase(),{x:42,y,size:8,font:bold,color:rgb(0.42,0.5,0.6)});y-=15;y=drawWrapped(page,value,42,y,font,11,350,rgb(0.12,0.2,0.3))-15;}
  const qrData=await QRCode.toDataURL(createCertificateVerificationUrl(certificateData.certificateId),{width:300,margin:1,errorCorrectionLevel:"M"});
  const qrBase64=qrData.slice(qrData.indexOf(",")+1),qrBinary=atob(qrBase64),qrBytes=new Uint8Array(qrBinary.length);for(let i=0;i<qrBinary.length;i++)qrBytes[i]=qrBinary.charCodeAt(i);const qr=await pdf.embedPng(qrBytes);
  page.drawImage(qr,{x:410,y:220,width:135,height:135});
- drawPdfText(page,"ESCANEA PARA",{x:422,y:205,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
- drawPdfText(page,"VERIFICAR",{x:433,y:192,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
+ drawPdfText(page,getLanguage()==="en"?"SCAN TO":"ESCANEA PARA",{x:422,y:205,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
+ drawPdfText(page,getLanguage()==="en"?"VERIFY":"VERIFICAR",{x:433,y:192,size:8,font:bold,color:rgb(0.1,0.2,0.3)});
  drawPdfText(page,"ID: "+certificateData.certificateId,{x:42,y:125,size:8,font,color:rgb(0.35,0.42,0.52)});
- drawPdfText(page,"La huella SHA-256 y el estado blockchain se consultan al escanear el QR.",{x:42,y:108,size:8,font,color:rgb(0.35,0.42,0.52)});
+ drawPdfText(page,getLanguage()==="en"?"The SHA-256 fingerprint and blockchain status can be checked by scanning the QR code.":"La huella SHA-256 y el estado blockchain se consultan al escanear el QR.",{x:42,y:108,size:8,font,color:rgb(0.35,0.42,0.52)});
  page.drawRectangle({x:30,y:40,width:535,height:42,borderColor:rgb(0.78,0.28,0.22),borderWidth:1});
- drawPdfText(page,"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:9,font:bold,color:rgb(0.65,0.2,0.16)});
+ drawPdfText(page,getLanguage()==="en"?"VALIDATION CERTIFICATE · NOT AN OFFICIAL AUTHORIZATION":"CONSTANCIA DE VALIDACIÓN · NO SUSTITUYE AUTORIZACIONES OFICIALES",{x:47,y:57,size:9,font:bold,color:rgb(0.65,0.2,0.16)});
  return new Uint8Array(await pdf.save());
 }
 async function savePendingIssue(id){
@@ -270,3 +270,4 @@ async function renderApproved(){
 }
 window.addEventListener("afterprint",()=>document.querySelectorAll(".certificate-card").forEach(c=>c.removeAttribute("data-print-selected")));
 render();
+mountLanguageSelector(document.querySelector(".demo-nav"));
