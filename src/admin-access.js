@@ -1,4 +1,7 @@
 import { supabase } from "./supabase.js";
+import { mountLanguageSelector } from "./i18n.js";
+
+mountLanguageSelector(document.getElementById("admin-language"));
 
 const $ = (id) => document.getElementById(id);
 const siteUrl = window.location.origin;
