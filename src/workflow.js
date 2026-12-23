@@ -18,8 +18,39 @@ const AREA_TYPES = {
  exit:{label:"Salida",icon:"⇧",color:"#c9f0df",sign:"SALIDA"},
  fire:{label:"Extintor",icon:"🧯",color:"#f9dddd",sign:"EXTINTOR"},
  firstaid:{label:"Primeros auxilios",icon:"✚",color:"#f5e5e5",sign:"PRIMEROS AUXILIOS"},
- accessible:{label:"Accesibilidad",icon:"♿",color:"#e1eff9",sign:"ACCESIBLE"}
+ accessible:{label:"Accesibilidad",icon:"♿",color:"#e1eff9",sign:"ACCESIBLE"},
+ workspace:{label:"Puestos de trabajo",icon:"▦",color:"#dce8fa",sign:"TRABAJO"},
+ meeting:{label:"Sala de reuniones",icon:"▤",color:"#e8e2f8",sign:"REUNIONES"},
+ reception:{label:"Recepción",icon:"▣",color:"#dce8fa",sign:"RECEPCIÓN"},
+ archive:{label:"Archivo",icon:"▥",color:"#e6edf5",sign:"ARCHIVO"},
+ sales:{label:"Área de ventas",icon:"▦",color:"#e2f1e8",sign:"VENTAS"},
+ stock:{label:"Almacén de productos",icon:"▤",color:"#e6edf5",sign:"ALMACÉN"}
 };
+const PLAN_TYPES = {
+ cafe:["kitchen","restroom","storage","counter","public","entrance","exit","fire","firstaid","accessible"],
+ shop:["sales","stock","restroom","counter","entrance","exit","fire","firstaid","accessible"],
+ office:["workspace","meeting","reception","archive","restroom","entrance","exit","fire","firstaid","accessible"],
+ other:["workspace","restroom","storage","counter","public","entrance","exit","fire","firstaid","accessible"]
+};
+const DEFAULT_PLAN_CELLS = {
+ cafe:{"11":"kitchen","18":"restroom","21":"storage","44":"public","65":"counter","70":"entrance","9":"exit","38":"fire"},
+ shop:{"12":"sales","22":"stock","44":"counter","18":"restroom","70":"entrance","9":"exit","38":"fire"},
+ office:{"12":"workspace","22":"meeting","44":"reception","18":"restroom","31":"archive","70":"entrance","9":"exit","38":"fire"},
+ other:{"12":"workspace","18":"restroom","22":"storage","44":"public","65":"counter","70":"entrance","9":"exit","38":"fire"}
+};
+function currentBusinessType() {
+  return PLAN_TYPES[$("#case-form")?.elements?.businessType?.value] ? $("#case-form").elements.businessType.value : "cafe";
+}
+function allowedPlanTypes() {
+  return PLAN_TYPES[currentBusinessType()] || PLAN_TYPES.cafe;
+}
+function syncPlanTools() {
+  const select=$("#plan-tool");
+  if(!select)return;
+  const previous=select.value;
+  select.innerHTML=allowedPlanTypes().map(key=>'<option value="'+key+'">'+AREA_TYPES[key].icon+' '+AREA_TYPES[key].label+'</option>').join("");
+  select.value=allowedPlanTypes().includes(previous)?previous:allowedPlanTypes()[0];
+}
 const DEMO_CERTIFICATE_TYPES = [
  {key:"documentary",title:"Constancia demo de revisión documental",scope:"Documentos adjuntos y checklist"},
  {key:"layout",title:"Constancia demo de plano y señalética",scope:"Distribución, señales y circulación"},
@@ -51,7 +82,7 @@ async function saveEncryptedCase() {
   if (!cryptoKey || !caseData) return;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, new TextEncoder().encode(JSON.stringify(caseData)));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, salt: toBase64(saltBytes), iv: toBase64(iv), data: toBase64(new Uint8Array(encrypted)) }));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, salt: toBase64(saltBytes), iv: toBase64(iv), data: toBase64(new Uint8Array(encrypted)) }));
 }
 async function createVault(passphrase) {
   saltBytes = crypto.getRandomValues(new Uint8Array(16));
@@ -60,16 +91,13 @@ async function createVault(passphrase) {
   await saveEncryptedCase();
 }
 async function unlockVault(passphrase) {
-  const record = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || "null");
+  const record = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
   if (!record) throw new Error("No existe un expediente cifrado en este navegador.");
   saltBytes = fromBase64(record.salt);
   cryptoKey = await deriveKey(passphrase, saltBytes);
   const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(record.iv) }, cryptoKey, fromBase64(record.data));
   caseData = JSON.parse(new TextDecoder().decode(decrypted));
-  if (!localStorage.getItem(STORAGE_KEY) && localStorage.getItem(LEGACY_STORAGE_KEY)) {
-    await saveEncryptedCase();
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
-  }
+
 }
 function requiredMissing(form) {
   const fields = [
@@ -207,12 +235,18 @@ function formFromCase() {
   updatePlanLabel();
 }
 function ensurePlan() {
+  const type=PLAN_TYPES[caseData.form?.businessType]?caseData.form.businessType:"cafe";
   if (!caseData.plan) {
     const area = Number(caseData.form?.area) || 48;
     const width = Number((Math.sqrt(area * 1.25)).toFixed(1));
-    caseData.plan = {width,depth:Number((area/width).toFixed(1)),cells:{"11":"kitchen","18":"restroom","21":"storage","44":"public","65":"counter","70":"entrance","9":"exit","38":"fire"}};
+    caseData.plan = {width,depth:Number((area/width).toFixed(1)),cells:{...DEFAULT_PLAN_CELLS[type]}};
   }
   if (!caseData.plan.cells) caseData.plan.cells = {};
+  const allowed=new Set(PLAN_TYPES[type]);
+  Object.keys(caseData.plan.cells).forEach(key=>{
+    if(!allowed.has(caseData.plan.cells[key])) delete caseData.plan.cells[key];
+  });
+  if(!Object.keys(caseData.plan.cells).length) caseData.plan.cells={...DEFAULT_PLAN_CELLS[type]};
 }
 function planSvg() {
   ensurePlan();
@@ -237,6 +271,7 @@ function planSvg() {
 }
 function renderPlan() {
   ensurePlan();
+  syncPlanTools();
   const width=Number($("#plan-width").value)||caseData.plan.width||8,depth=Number($("#plan-depth").value)||caseData.plan.depth||6;
   caseData.plan.width=width;caseData.plan.depth=depth;
   $("#plan-measure-label").textContent="Croquis "+width.toFixed(1)+" m × "+depth.toFixed(1)+" m · "+(width*depth).toFixed(1)+" m² · 80 celdas editables";
@@ -477,8 +512,12 @@ function renderAll() {
 }
 export function mountWorkflow() {
   renderShell();
-  const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-  $("#vault-submit").textContent = stored ? "Desbloquear expediente cifrado" : "Crear bóveda cifrada";
+  // Cada apertura o recarga inicia una sesión limpia. Solo se eliminan borradores cifrados locales;
+  // los certificados históricos en Supabase y las pruebas de blockchain no se modifican.
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+  sessionStorage.removeItem(STORAGE_KEY);
+  $("#vault-submit").textContent = "Crear bóveda cifrada";
   $("#vault-form").addEventListener("submit", async (event)=>{
     event.preventDefault();
     const password=$("#vault-password").value;
@@ -496,6 +535,12 @@ export function mountWorkflow() {
     $("#workflow-content").classList.add("hidden"); $("#vault-card").classList.remove("hidden");
     $("#vault-password").value=""; $("#vault-note").textContent="Bóveda bloqueada. Introduce tu contraseña para volver a abrir el expediente.";
     $("#vault-submit").textContent="Desbloquear expediente cifrado";
+  });
+  $("#case-form").elements.businessType.addEventListener("change",()=>{
+    if(!caseData)return;
+    const type=currentBusinessType();
+    caseData.plan={...(caseData.plan||{}),cells:{...DEFAULT_PLAN_CELLS[type]}};
+    syncPlanTools();renderPlan();saveEncryptedCase();
   });
   $("#case-form").addEventListener("submit", async (event)=>{
     event.preventDefault();
