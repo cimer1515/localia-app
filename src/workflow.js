@@ -539,6 +539,7 @@ export function mountWorkflow() {
   $("#case-form").elements.businessType.addEventListener("change",()=>{
     if(!caseData)return;
     const type=currentBusinessType();
+    caseData.form={...(caseData.form||{}),businessType:type};
     caseData.plan={...(caseData.plan||{}),cells:{...DEFAULT_PLAN_CELLS[type]}};
     syncPlanTools();renderPlan();saveEncryptedCase();
   });
